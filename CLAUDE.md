@@ -1,0 +1,21 @@
+# Shimanami Kaido: project guidance
+
+Read this first. It holds the owner's guidance (binding) and points to the decision log.
+**When a decision is made or guidance is given, add it to `docs/DECISIONS.md` in the same change.**
+
+## Owner's guidance
+- A visually stunning, AAA-quality game built with **three.js** and **Blender**.
+- A **calm simulation** of riding the Shimanami Kaido. No fail states, timers or pressure.
+- **Both directions** of the trail.
+- Vehicle choice: **cross bike, e-bike, mamachari, kids' mountain bike**.
+- **Pick up where you left off** next time, using browser-side storage.
+- Top priorities: **geographical accuracy** and **visual quality**, e.g. the stunning views from the bridges.
+- Hosted on **GitHub Pages** (static files only, everything under a sub-path).
+- **Comprehensive testing for each PR and build.**
+- Keep this guidance and the decisions made along the way in Markdown in the repo.
+
+## Working rules
+- The repo is public: no personal details of the owner or family in code, docs or commits.
+- Never hand-edit `public/data/*` or `public/models/*`; change `tools/geo` or `tools/blender` and re-bake.
+- Geographic claims need a source (map data or a published figure). Say so where something is a guess.
+- Do not weaken or skip a test to get a build green.

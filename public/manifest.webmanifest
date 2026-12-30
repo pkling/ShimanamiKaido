@@ -1,0 +1,1 @@
+{ "name": "Shimanami Kaidō", "short_name": "Shimanami", "start_url": "./", "scope": "./", "display": "fullscreen", "orientation": "landscape", "background_color": "#17343d", "theme_color": "#17343d", "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml" }] }

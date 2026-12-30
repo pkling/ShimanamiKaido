@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-export const url = (p: string) => new URL(p, document.baseURI).href;
+/** Content hash of every file in public/, from vite.config.ts. */
+declare const __FILES__: Record<string, string>;
+/** Address of a public file. It changes when the file does, so a browser never mixes a saved old model with new ones. */
+export const url = (p: string) => { const v = __FILES__[p]; return new URL(v ? `${p}?v=${v}` : p, document.baseURI).href; };
 export interface Part { geo: THREE.BufferGeometry; mat: THREE.Material }
 /** Garments that keep the body's texture layout, so a cloth pattern runs true over them. */
 const CLOTH = new Set(['jersey', 'jersey_trim', 'shorts', 'polo', 'trousers', 'sock', 'glove']);

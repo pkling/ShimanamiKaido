@@ -22,6 +22,7 @@ Mukaishima ferry pier to Imabari Station, over every bridge between, in either d
 | Steer | A / D or ← / → | drag the lower half |
 | Look around | drag | drag the upper half |
 | View, bell, photo, map | C, B, P, M | buttons |
+| Move along the ride | drag the yellow line on the hill profile, or Tab to it, then ← / → and Enter | drag the yellow line |
 | Hide the display, pause | H, Esc | Pause |
 
 ## Run it

@@ -7,22 +7,39 @@ concurrency: { group: pages, cancel-in-progress: false }
 jobs:
   test:
     uses: ./.github/workflows/ci.yml
-  deploy:
+  # Packaged in its own job, under a name that is unique per attempt: re-running a failed deploy then reuses
+  # this package instead of tripping over two with the same name.
+  package:
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions: { pages: write, id-token: write }
-    environment: { name: github-pages, url: '${{ steps.pages.outputs.page_url }}' }
-    outputs: { url: '${{ steps.pages.outputs.page_url }}' }
+    outputs: { name: 'github-pages-${{ github.run_attempt }}' }
     steps:
       # the very files that were tested, not a second build
       - uses: actions/download-artifact@v8
         with: { name: site, path: dist }
-      - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
-        with: { path: dist }
+        with: { path: dist, name: 'github-pages-${{ github.run_attempt }}' }
+  deploy:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ steps.again.outputs.page_url || steps.pages.outputs.page_url }}' }
+    outputs: { url: '${{ steps.again.outputs.page_url || steps.pages.outputs.page_url }}' }
+    steps:
+      - uses: actions/configure-pages@v6
       - id: pages
         uses: actions/deploy-pages@v5
+        continue-on-error: true
+        with: { artifact_name: '${{ needs.package.outputs.name }}' }
+      # a fresh upload can take a moment to show up in GitHub's listing
+      - if: steps.pages.outcome == 'failure'
+        run: sleep 30
+      - id: again
+        if: steps.pages.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        with: { artifact_name: '${{ needs.package.outputs.name }}' }
   smoke:
     name: Ride the live site
     needs: deploy

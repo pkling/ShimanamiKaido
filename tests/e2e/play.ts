@@ -10,7 +10,7 @@ export const test = base.extend<{ clean: string[] }>({
   }, { auto: true }],
 });
 export { expect };
-export const open = async (page: Page, q = 'quality=low&nopals=1&test=1') => { await page.goto(`./?${q}`); await onTitle(page); };
+export const open = async (page: Page, q = 'quality=low&nopals=1&test=1&res=0.3') /* small pictures: software rendering is slow and these tests are about behaviour */ => { await page.goto(`./?${q}`); await onTitle(page); };
 export const onTitle = async (page: Page) => { await expect(page.getByTestId('title')).toBeVisible(); await page.waitForFunction(() => window.__game.mode === 'title' && document.querySelector('.load.gone')); };
 export const state = (page: Page) => page.evaluate(() => window.__game.state());
 export const riding = async (page: Page) => { await page.waitForFunction(() => window.__game.mode === 'ride', null, { timeout: 60_000 }); };

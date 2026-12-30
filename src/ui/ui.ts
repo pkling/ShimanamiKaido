@@ -41,7 +41,7 @@ export class UI {
     e.addEventListener('keydown', (ev) => { const L = this.store.length, step = ({ ArrowRight: 500, ArrowUp: 500, ArrowLeft: -500, ArrowDown: -500, PageUp: 5000, PageDown: -5000, Home: -L, End: L } as Record<string, number>)[ev.key]; if (step) choose(share() + step / L); else if (ev.key === 'Enter' && this.seekTo !== null) this.seekDone(); else return; ev.preventDefault(); ev.stopPropagation(); });
     e.addEventListener('blur', () => { if (id === null) this.seekCancel(); }); return e;
   }
-  private seekDone() { const s = this.seekTo; if (s === null) return; this.seekCancel(); this.hud.seek.blur(); /* the arrow keys steer again */ this.cardEl.classList.remove('on'); this.cardT = 0; this.a.travel(s); }
+  private seekDone() { const s = this.seekTo; if (s === null) return; this.seekCancel(); this.hud.seek.blur(); /* the arrow keys steer again */ this.clearCard(); this.a.travel(s); }
   /** Forget a place being chosen. True if there was one. */
   seekCancel() { if (this.seekTo === null) return false; this.seekTo = null; this.drawSeek(); return true; }
   private drawSeek() {

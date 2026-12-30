@@ -1,6 +1,7 @@
 /** The route itself: asphalt with the blue line, viaducts, railings, guard rails, distance markers, side roads. */
 import * as THREE from 'three';
 import type { BridgeInfo, Earthworks, Lines, Route, Scenery } from '../core/geo';
+import { motorwayPiers, viaductPiers } from '../core/piers';
 import { patch } from './shared';
 import { Batch } from './assets';
 import type { Direction } from '../core/save';
@@ -34,14 +35,14 @@ export class Road {
       const v = p.flag === 100; for (const [x, y] of [[-w - 0.25, 0], [w + 0.25, 0], [w + 0.25, -0.7], [-w - 0.25, -0.7]]) dp.push(p.x - p.tz * x - o.x, p.h + y - 0.03 - o.h, p.z + p.tx * x - o.z); if (v && i < n) { const a = i * 4; for (let k = 0; k < 4; k++) { const e = (k + 1) % 4; di.push(a + k, a + e, a + 4 + k, a + e, a + 4 + e, a + 4 + k); } } }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('aR', new THREE.Float32BufferAttribute(ar, 4)); geo.setIndex(idx); const m = new THREE.Mesh(geo, this.mat); m.receiveShadow = true; g.add(m);
     if (di.length) { const d = new THREE.BufferGeometry(); d.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3)); d.setIndex(di); const e = d.toNonIndexed(); e.computeVertexNormals(); const q = new THREE.Mesh(e, this.conc); (q.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide; q.castShadow = q.receiveShadow = true; g.add(q);
-      for (let s = Math.ceil(s0 / 24) * 24; s < s1; s += 24) { const p = R.at(s); if (p.flag !== 100) continue; const y = this.E.height(p.x, p.z), h = p.h - 0.7 - Math.max(y, -6) + 2; if (h < 3.5) continue; const b = new THREE.Mesh(PIER, this.conc); b.scale.set(1, h, 1); b.position.set(p.x - o.x, p.h - 0.7 - h / 2 - o.h, p.z - o.z); b.rotation.y = Math.atan2(p.tx, p.tz); b.castShadow = true; g.add(b); } }
+      for (const c of viaductPiers(this.E, s0, s1)) { const h = c.y1 - c.y0, b = new THREE.Mesh(PIER, this.conc); b.scale.set(1, h, 1); b.position.set(c.x - o.x, (c.y0 + c.y1) / 2 - o.h, c.z - o.z); b.rotation.y = Math.atan2(c.tx, c.tz); b.castShadow = true; g.add(b); } }
     g.position.set(o.x, o.h, o.z); return g;
   }
   private motorways(l: Lines) {
-    const pos: number[] = [], idx: number[] = [], [X, Y, Z] = l.xyz, W = 5.4; for (let k = 0; k < l.count; k++) { const a = l.start[k], b = l.start[k + 1], base = pos.length / 3; for (let i = a; i < b; i++) { const p = Math.max(a, i - 1), q = Math.min(b - 1, i + 1); let tx = X[q] - X[p], tz = Z[q] - Z[p]; const n = Math.hypot(tx, tz) || 1; tx /= n; tz /= n; for (const [x, y] of [[-W, 0.75], [-W, 0], [W, 0], [W, 0.75], [W, -1.6], [-W, -1.6]]) pos.push(X[i] - tz * x, Y[i] + y, Z[i] + tx * x); if (i < b - 1) { const o = base + (i - a) * 6; for (const [u, v] of [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]]) idx.push(o + u, o + v, o + 6 + u, o + v, o + 6 + v, o + 6 + u); }
-      if ((i - a) % 5 === 2) { const y0 = this.E.terrain.natural(X[i], Z[i]), t = Y[i] - 1.6; if (t - y0 > 3) { const o = pos.length / 3, r = 1.3; for (const y of [y0 - 2, t]) for (const [u, v] of [[-r, -r], [r, -r], [r, r], [-r, r]]) pos.push(X[i] + u, y, Z[i] + v); for (let e = 0; e < 4; e++) { const f = (e + 1) % 4; idx.push(o + e, o + f, o + 4 + e, o + f, o + 4 + f, o + 4 + e); } } } } }
-    // piers interleave with deck rings, so the deck is indexed from its own running base
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(fixDeck(l, idx, pos, this.E, X, Y, Z)); const e = g.toNonIndexed(); e.computeVertexNormals(); const m = new THREE.Mesh(e, new THREE.MeshStandardMaterial({ color: 0xaaa89f, roughness: 0.9, side: THREE.DoubleSide })); m.frustumCulled = false; m.receiveShadow = true; return m;
+    const pos: number[] = [], idx: number[] = [], [X, Y, Z] = l.xyz, W = 5.4, tube = (o: number, p: number, n: number) => { for (let u = 0; u < n; u++) { const v = (u + 1) % n; idx.push(o + u, o + v, p + u, o + v, p + v, p + u); } };
+    for (let k = 0; k < l.count; k++) { const a = l.start[k], b = l.start[k + 1]; for (let i = a; i < b; i++) { const p = Math.max(a, i - 1), q = Math.min(b - 1, i + 1), n = Math.hypot(X[q] - X[p], Z[q] - Z[p]) || 1, tx = (X[q] - X[p]) / n, tz = (Z[q] - Z[p]) / n, o = pos.length / 3; for (const [x, y] of [[-W, 0.75], [-W, 0], [W, 0], [W, 0.75], [W, -1.6], [-W, -1.6]]) pos.push(X[i] - tz * x, Y[i] + y, Z[i] + tx * x); if (i > a) tube(o - 6, o, 6); } }
+    for (const c of motorwayPiers(this.E, l)) { const o = pos.length / 3; for (const y of [c.y0, c.y1]) for (const [u, v] of [[-1.3, -1.3], [1.3, -1.3], [1.3, 1.3], [-1.3, 1.3]]) pos.push(c.x + c.tx * u - c.tz * v, y, c.z + c.tz * u + c.tx * v); tube(o, o + 4, 4); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const e = g.toNonIndexed(); e.computeVertexNormals(); const m = new THREE.Mesh(e, new THREE.MeshStandardMaterial({ color: 0xaaa89f, roughness: 0.9, side: THREE.DoubleSide })); m.frustumCulled = false; m.receiveShadow = true; return m;
   }
   private buildTile(k: string) {
     const l = this.S.roads, [X, , Z] = l.xyz, pos: number[] = [], nor: number[] = [], ar: number[] = [], idx: number[] = [], [tx0, tz0] = k.split(':').map((v) => +v * 512), HW = [0, 3.4, 3.1, 2.8, 2.2, 1.9, 1.6, 1.3];
@@ -68,12 +69,6 @@ export class Road {
       for (const sd of [-1, 1]) { if (el ? el !== 2 && el !== sd : !(sd < 0 ? this.guardL[i] : this.guardR[i])) continue; const ax = p.x - p.tz * w * sd, az = p.z + p.tx * w * sd, bx = q.x - q.tz * w * sd, bz = q.z + q.tx * w * sd; Zv.set(bx - ax, q.h - p.h, bz - az); const L = Zv.length(); Zv.normalize(); X.crossVectors(new THREE.Vector3(0, 1, 0), Zv).normalize().multiplyScalar(sd); Y.set(0, 1, 0); M.makeBasis(X, Y, Zv.multiplyScalar(L / 4)); M.setPosition(ax, p.h, az); (el ? (near ? this.rail : this.railFar) : this.guard).matrix(M); } }
     this.rail.commit(); this.railFar.commit(); this.guard.commit();
   }
-}
-/** Rebuild the motorway deck indices with knowledge of where pier vertices were interleaved. */
-function fixDeck(l: Lines, _idx: number[], _pos: number[], E: Earthworks, X: Float32Array, Y: Float32Array, Z: Float32Array) {
-  const out: number[] = []; let v = 0; const F = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]];
-  for (let k = 0; k < l.count; k++) { const a = l.start[k], b = l.start[k + 1]; let prev = -1; for (let i = a; i < b; i++) { const o = v; v += 6; if (prev >= 0) for (const [u, w] of F) out.push(prev + u, prev + w, o + u, prev + w, o + w, o + u); prev = o; if ((i - a) % 5 === 2 && Y[i] - 1.6 - E.terrain.natural(X[i], Z[i]) > 3) { const p = v; v += 8; for (let e = 0; e < 4; e++) { const f = (e + 1) % 4; out.push(p + e, p + f, p + 4 + e, p + f, p + 4 + f, p + 4 + e); } } } }
-  return out;
 }
 const PIER = new THREE.BoxGeometry(1.6, 1, 1.2), MARK = new THREE.PlaneGeometry(1.25, 3.4).rotateX(-Math.PI / 2);
 function boxes(b: [number, number, number, number, number, number][]) { const g = b.map(([x, y, z, w, h, d]) => new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed()), n = g.reduce((s, q) => s + q.attributes.position.count, 0), o = new THREE.BufferGeometry(); for (const [k, sz] of [['position', 3], ['normal', 3]] as const) { const f = new Float32Array(n * sz); let p = 0; for (const q of g) { f.set(q.attributes[k].array as Float32Array, p); p += q.attributes[k].array.length; } o.setAttribute(k, new THREE.BufferAttribute(f, sz)); } return o; }

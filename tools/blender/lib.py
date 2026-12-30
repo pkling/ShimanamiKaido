@@ -104,7 +104,7 @@ def modify(o, kind, **kw):
     activate(o); bpy.ops.object.modifier_apply(modifier=m.name); return o
 def smooth(o, ang=40):
     activate(o); bpy.ops.object.shade_smooth_by_angle(angle=math.radians(ang)); return o
-def bake_ao(objs, dist=1.0, samples=24, floor=.35, gamma=1.0):
+def bake_ao(objs, dist=1.0, samples=24, floor=.35, gamma=1.0, point=False):
     """Cycles ambient occlusion -> vertex colour layer 'Color' (multiplies base colour in the game)."""
     sc = bpy.context.scene; sc.render.engine = "CYCLES"; sc.cycles.samples = samples; sc.cycles.device = "CPU"
     if not sc.world: sc.world = bpy.data.worlds.new("w")
@@ -117,6 +117,9 @@ def bake_ao(objs, dist=1.0, samples=24, floor=.35, gamma=1.0):
         a = np.zeros(len(me.color_attributes["Color"].data) * 4, "f"); me.color_attributes["Color"].data.foreach_get("color", a)
         a = a.reshape(-1, 4); a[:, :3] = floor + (1 - floor) * np.clip(a[:, :3], 0, 1) ** gamma; a[:, 3] = 1
         me.color_attributes["Color"].data.foreach_set("color", a.ravel())
+        if point:                                                # one value per vertex: smooth shapes need no split corners
+            v = np.zeros(len(me.loops), int); me.loops.foreach_get("vertex_index", v); s = np.zeros((len(me.vertices), 4)); np.add.at(s, v, a); s /= np.maximum(np.bincount(v, minlength=len(s)), 1)[:, None]
+            me.color_attributes.remove(me.color_attributes["Color"]); c = me.color_attributes.new("Color", "FLOAT_COLOR", "POINT"); c.data.foreach_set("color", s.astype("f").ravel()); me.color_attributes.active_color = c; me.color_attributes.render_color_index = 0
 def export(name, objs=None, **kw):
     if objs is not None:
         bpy.ops.object.select_all(action="DESELECT")

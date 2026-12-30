@@ -10,6 +10,8 @@ Mukaishima ferry pier to Imabari Station, over every bridge between, in either d
 - **Four bicycles**: cross bike, e-bike, mamachari and kids' mountain bike, each with its own gearing, weight and pace.
 - **Real geography**: terrain, coastlines, roads, 60,000 building footprints and nine bridges from open map data.
 - **Your place is kept** in the browser: one ride for each direction, plus a stamp book of 26 places.
+- **English and Japanese**, switched on the title screen.
+- **Quiet music** in Japanese scales on the title and bicycle screens, composed as it plays. Browsers hold sound back until your first click or tap.
 - No timers, scores or ways to fail. Leave it on *Relax* and the bike rides itself while you look around.
 
 ## Controls
@@ -33,11 +35,11 @@ npm run build      # static site in dist/
 | Command | Checks |
 |---|---|
 | `npm run lint`, `npm run typecheck` | code |
-| `npm run test:unit` | physics, saves and migrations, formatting, quality tiers |
-| `npm run test:data` | route, bridges against published figures, landmarks, terrain; rides all 74 km with every bike in both directions |
-| `npm run test:assets` | glTF validity, rigs, triangle budgets, bridge lengths, Japanese glyph coverage |
+| `npm run test:unit` | physics, saves and migrations, formatting, quality tiers, both languages, the music's scales and tuning |
+| `npm run test:data` | route, bridges against published figures, landmarks, terrain; rides all 74 km with every bike in both directions; nothing stands in the path |
+| `npm run test:assets` | glTF validity, rigs, riders' reach to pedals and grips, triangle budgets, bridge lengths, Japanese glyph coverage |
 | `npm run test:budget` | download size of the built site |
-| `npm run test:e2e` | the built game in Chromium, served under a sub-path like GitHub Pages: every bike and direction, resume, settings, phone layout, 13 views |
+| `npm run test:e2e` | the built game in Chromium, served under a sub-path like GitHub Pages: every bike and direction, resume, settings, languages, planner, music, phone layout, 13 views |
 
 Every pull request and push runs all of it. The view tests can only tell that a picture is *broken*; the
 pictures are attached to each run (`views-and-report-*`) so that a person can judge how it looks.
@@ -71,6 +73,10 @@ Set `SHIMANAMI_RAW` to a folder for source downloads.
 2. `tools/geo/fetch_overture.py <theme> <type> <out.parquet>` for each Overture type used.
 3. In `tools/geo`: `route.py`, then `bake_terrain.py`, then `bake_vector.py`. The output is byte-for-byte reproducible.
 4. `tools/blender/{bridges,bikes,rider,foliage_tex,plants,props}.py` write to `build/models`; `npm run models` compresses them.
+   `rider.py` needs a checkout of [makehuman](https://github.com/makehumancommunity/makehuman) at `$MAKEHUMAN` and of
+   [mpfb2](https://github.com/makehumancommunity/mpfb2) at `$MPFB` (by default side by side in `~/makehumancommunity`), and the bikes
+   built first. Then `python tools/blender/rider.py cross ebike mamachari kids`; `FAST=1` skips the cloth simulation.
+   `tools/geo/underpass.py` has already been applied to `route.bin`: run it only after a fresh `route.py`.
 5. `tools/make-fonts.py` after adding Japanese text (a test tells you when a character is missing).
 
 `node tools/shoot.mjs out tatara:s=35900,hour=9.5` takes screenshots from a running `npm run preview`.
@@ -82,6 +88,7 @@ Set `SHIMANAMI_RAW` to a folder for source downloads.
 - Elevation: Copernicus DEM GLO-30, © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.
 - Roads, coast, buildings, places: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), via [Overture Maps Foundation](https://overturemaps.org). The baked files in `public/data` are derived from it and carry the same licence.
 - Land cover: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (CC BY 4.0).
+- Riders' bodies: shaped from the MakeHuman base mesh and targets (CC0).
 - Typefaces: Shippori Mincho and Zen Kaku Gothic New (SIL OFL 1.1).
 
 This is a game, not a navigation aid.

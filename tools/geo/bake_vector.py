@@ -82,6 +82,8 @@ P3, S2, (br, tn, bid, ramp) = resample(P, STEP, [br, tn, bid, ramp]); z = np.int
 ground = samp(H, P3, 32)
 flag = bid.copy(); flag[(bid == 0) & (br > 0)] = np.where(z[(bid == 0) & (br > 0)] - ground[(bid == 0) & (br > 0)] > 1.5, 100, 0)
 flag[(flag == 0) & (z - ground > 9)] = 100
+from underpass import pass_under
+z = pass_under(P3, z, flag, STEP)
 grade = np.diff(z) / STEP
 i_ = np.argsort(-np.abs(grade))[:1]; print("steepest at", S2[i_], flag[i_])
 print(f"route {S2[-1]/1000:.2f} km, elev {z.min():.1f}..{z.max():.1f}, max grade {np.abs(grade).max()*100:.1f}%, climb {np.clip(np.diff(z),0,None).sum():.0f} m, viaduct {np.sum(flag==100)*STEP:.0f} m")

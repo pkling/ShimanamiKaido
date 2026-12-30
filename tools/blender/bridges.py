@@ -5,12 +5,31 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "geo"))
 from bridges import BRIDGES, deck, frame
 SEG = 150.0
 
+def ridden():
+    """The baked cycle route every metre: x east, y north, height."""
+    import gzip
+    b = gzip.open(os.path.join(ROOT, "public", "data", "route.bin")).read(); n, st = np.frombuffer(b[:8], "<f4"); n = int(n); q = np.frombuffer(b[8:8 + 12 * n], "<f4").reshape(3, n)
+    s = np.arange(0, (n - 1) * st); return np.array([np.interp(s, np.arange(n) * st, v) for v in q])
+RIDE = ridden()
+
 def build(b):
     reset(); b = {**b}
     steel = mat("bridge_steel", srgb("#c9d2d3"), .5, .1); cable = mat("bridge_cable", srgb("#d8dcdc"), .55, .2)
     conc = mat("bridge_concrete", srgb("#b9b5ab"), .9); road = mat("bridge_road", srgb("#5b5d5e"), .92); line = mat("bridge_line", srgb("#e8e8e4"), .8)
     red = mat("beacon", (.9, .05, .03), .4, 0, emit=(1, .05, .02)); lamp = mat("lamp", (1, .9, .7), .4, 0, emit=(1, .75, .4))
-    kind, W = b["kind"], b["width"]; _, _, _, A, E = frame(b); hw = W / 2; low = b.get("lower", False)
+    kind, W = b["kind"], b["width"]; mid_, u_, left_, A, E = frame(b)
+    d_ = RIDE[:2].T - mid_; pr = np.c_[-(d_ @ left_), d_ @ u_, RIDE[2]]; pr = pr[(np.abs(pr[:, 0]) < 60) & (pr[:, 1] > A - 90) & (pr[:, 1] < E + 90)]
+    def ridden_at(x, y0, y1, z, r=2.3):
+        """Does the cycle path come within r of the line x, y0..y1 at about height z? Whatever would stand there has to give way."""
+        return bool(np.any((np.abs(pr[:, 0] - x) < r) & (pr[:, 1] > y0 - r) & (pr[:, 1] < y1 + r) & (np.abs(pr[:, 2] - z) < 2.5)))
+    def runs(st, x):
+        """Split stations into the stretches along x that the cycle path leaves clear."""
+        out = [[]]
+        for a, c in zip(st, st[1:]):
+            if ridden_at(x, a, c, rd(a)): out.append([])
+            else: out[-1] = out[-1] or [a]; out[-1].append(c)
+        return [r_ for r_ in out if len(r_) > 1]
+    hw = W / 2; low = b.get("lower", False)
     parts = {}
     def P(y, g="deck"):
         k = (g, int(math.floor((y - A) / SEG))) if g != "tower" else (g, round(y))
@@ -49,13 +68,16 @@ def build(b):
             for x in ((-(x1 - .5) / 2, (x1 - .5) / 2) if W > 20 else (0,)):
                 q.quad([(x - .07, y0, rd(y0) - .012), (x + .07, y0, rd(y0) - .012), (x + .07, y0 + 5, rd(y0 + 5) - .012), (x - .07, y0 + 5, rd(y0 + 5) - .012)], line)
         for x in (x0, x1):                              # crash barriers: kerb + two rails + posts
-            q.loft([[(x - .16, y, rd(y) - .05), (x + .16, y, rd(y) - .05), (x + .1, y, rd(y) + .38), (x - .1, y, rd(y) + .38)] for y in st], conc, caps=False)
-            for h in (.68, .98): q.loft([[(x - .05, y, rd(y) + h - .05), (x + .05, y, rd(y) + h - .05), (x + .05, y, rd(y) + h + .05), (x - .05, y, rd(y) + h + .05)] for y in st], steel, caps=False)
-            for y0, y1 in rs:
-                for y in np.arange(y0, y1 - .5, 3.33): q.beam((x, y, rd(y) + .3), (x, y, rd(y) + 1.0), .1, .12, steel, caps=False)
-        if W > 20: q.loft([[(-.22, y, rd(y) - .05), (.22, y, rd(y) - .05), (.12, y, rd(y) + .8), (-.12, y, rd(y) + .8)] for y in st], conc, caps=False)
+            for ru in runs(st, x):
+                q.loft([[(x - .16, y, rd(y) - .05), (x + .16, y, rd(y) - .05), (x + .1, y, rd(y) + .38), (x - .1, y, rd(y) + .38)] for y in ru], conc)
+                for h in (.68, .98): q.loft([[(x - .05, y, rd(y) + h - .05), (x + .05, y, rd(y) + h - .05), (x + .05, y, rd(y) + h + .05), (x - .05, y, rd(y) + h + .05)] for y in ru], steel)
+                for y0, y1 in zip(ru, ru[1:]):
+                    for y in np.arange(y0, y1 - .5, 3.33): q.beam((x, y, rd(y) + .3), (x, y, rd(y) + 1.0), .1, .12, steel, caps=False)
+        if W > 20:
+            for ru in runs(st, 0): q.loft([[(-.22, y, rd(y) - .05), (.22, y, rd(y) - .05), (.12, y, rd(y) + .8), (-.12, y, rd(y) + .8)] for y in ru], conc)
     for y in np.arange(A + 20, E - 10, 40 if W > 20 else 45):   # lighting columns lean over the road
         x = -side * (hw - .5) if not low else hw - .7; s = 1 if x > 0 else -1; z = rd(y); q = P(y)
+        if ridden_at(x, y, y, z): continue
         q.tube([(x, y, z), (x, y, z + 7.5), (x - s * .5, y, z + 8.6), (x - s * 2.2, y, z + 9)], [.11, .08, .07, .06], steel, n=6); q.box((x - s * 2.4, y, z + 8.98), (.9, .3, .12), lamp)
 
     if low:                                             # stiffening truss with the bicycle deck inside
@@ -123,13 +145,20 @@ def build(b):
                 P(yy[0] + .01, "cable").tube([(s * cx, y, cz(y)) for y in yy], r, cable, n=8, caps=False)
             for y in yh[1:-1]:
                 zb = rd(y) - (1.2 if W > 25 or low else .8)
-                if min(abs(y - t) for t in towers) < 6 or cz(y) - zb < 1: continue
+                if min(abs(y - t) for t in towers) < 6 or cz(y) - zb < 1 or ridden_at(s * cx, y, y, rd(y), 2.6): continue
                 P(y, "cable").tube([(s * cx, y, zb), (s * cx, y, cz(y))], .055, cable, n=4, caps=False)
                 P(y, "cable").box((s * cx, y, cz(y)), (r * 2.6, .7, r * 2.6), steel)
                 P(y).box((s * (cx + hw) / 2, y, zb - .1), (abs(cx - hw) + .7, .5, .5), steel)
         for y, s in ((A, -1), (E, 1)):                 # anchorages
-            z = rd(y); q = P(y, "tower"); q.box((0, y + s * 22, z / 2 - 9), (W + 14, 44, z + 9), conc, taper=.93)
-            for x in (-cx, cx): q.beam((x, y - s * 3, z + 1), (x, y + s * 20, z - 7.5), 5, 5, conc)
+            z = rd(y); q = P(y, "tower")
+            if low:                                    # the bicycle deck leaves through a slot in the anchorage
+                zb = zc(y) - 1.5; q.box((0, y + s * 22, zb / 2 - 7), (W + 14, 44, zb + 14), conc)
+                for x in (-1, 1):
+                    if not any(ridden_at(x * w_, min(y, y + s * 8), max(y, y + s * 8), zc(y), 3) for w_ in range(6, int(hw) + 8, 2)): q.box((x * (hw + 10) / 2, y + s * 4, zb + (z - 1 - zb) / 2), (hw + 4, 8, z - 1 - zb), conc)
+            else: q.box((0, y + s * 22, z / 2 - 9), (W + 14, 44, z + 9), conc, taper=.93)
+            for x in (-cx, cx):
+                if not ridden_at(x, min(y, y + s * 20), max(y, y + s * 20), zc(y), 4.0): q.beam((x, y - s * 3, z + 1), (x, y + s * 20, z - 7.5), 5, 5, conc)
+                elif not ridden_at(x + math.copysign(1.6, x), min(y, y + s * 20), max(y, y + s * 20), zc(y), 2.6): q.beam((x + math.copysign(1.3, x), y - s * 3, z + 1), (x + math.copysign(1.3, x), y + s * 20, z - 7.5), 2.4, 5, conc)
     if kind == "cable-stayed":
         nc = 21 if b["id"] == "tatara" else 14; px = abs(cyc) - 2.5
         for y, sm, mm in ((towers[0], b["spans"][0], b["spans"][1]), (towers[1], b["spans"][2], b["spans"][1])):

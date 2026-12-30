@@ -1,4 +1,5 @@
 import type { Landmark } from './geo';
+import { T } from './i18n';
 import type { Direction } from './save';
 /** Place names along the route by distance from the Onomichi end (metres). Island changes sit mid-bridge. */
 export const ISLANDS: { from: number; en: string; jp: string }[] = [
@@ -12,4 +13,4 @@ export function nextLandmark(l: Landmark[], s: number, d: Direction) { const a =
 export const fmtDist = (m: number, u: 'km' | 'mi') => (u === 'km' ? (m < 950 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`) : m < 300 ? `${Math.round((m * 3.281) / 50) * 50} ft` : `${(m / 1609.34).toFixed(1)} mi`);
 export const fmtSpeed = (v: number, u: 'km' | 'mi') => Math.round(v * (u === 'km' ? 3.6 : 2.23694));
 export const fmtTime = (h: number) => { const m = Math.round(h * 60) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
-export const fmtDuration = (s: number) => { const m = Math.floor(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`; };
+export const fmtDuration = (s: number) => { const m = Math.floor(s / 60); return T().hours(Math.floor(m / 60), m % 60); };

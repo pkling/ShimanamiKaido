@@ -1,1 +1,69 @@
-# ShimanamiKaido
+# Shimanami Kaidō
+
+A calm bicycle ride across the Seto Inland Sea, at true scale, in the browser. Seventy-four kilometres from the
+Mukaishima ferry pier to Imabari Station, over every bridge between, in either direction.
+
+- **Four bicycles**: cross bike, e-bike, mamachari and kids' mountain bike, each with its own gearing, weight and pace.
+- **Real geography**: terrain, coastlines, roads, 60,000 building footprints and nine bridges from open map data.
+- **Your place is kept** in the browser: one ride for each direction, plus a stamp book of 26 places.
+- No timers, scores or ways to fail. Leave it on *Relax* and the bike rides itself while you look around.
+
+## Controls
+| | Keyboard | Touch |
+|---|---|---|
+| Relax (ride by itself) on or off | Space | Relax |
+| Pedal, brake | W / S or ↑ / ↓ | Pedal, Brake |
+| Steer | A / D or ← / → | drag the lower half |
+| Look around | drag | drag the upper half |
+| View, bell, photo, map | C, B, P, M | buttons |
+| Hide the display, pause | H, Esc | Pause |
+
+## Run it
+```sh
+npm ci
+npm run dev        # develop
+npm run build      # static site in dist/
+```
+
+## Tests
+| Command | Checks |
+|---|---|
+| `npm run lint`, `npm run typecheck` | code |
+| `npm run test:unit` | physics, saves and migrations, formatting, quality tiers |
+| `npm run test:data` | route, bridges against published figures, landmarks, terrain; rides all 74 km with every bike in both directions |
+| `npm run test:assets` | glTF validity, rigs, triangle budgets, bridge lengths, Japanese glyph coverage |
+| `npm run test:budget` | download size of the built site |
+| `npm run test:e2e` | the built game in Chromium, served under a sub-path like GitHub Pages: every bike and direction, resume, settings, phone layout, 13 views |
+
+Every pull request and push runs all of it. The view tests can only tell that a picture is *broken*; the
+pictures are attached to each run (`views-and-report-*`) so that a person can judge how it looks.
+
+## Hosting
+`main` deploys to GitHub Pages after the tests pass, then a smoke test rides the live site. One-time setup:
+**Settings → Pages → Source: GitHub Actions**.
+
+## Rebuilding the world and models
+The results are committed, so this is only needed when changing them. Do not edit `public/data` or `public/models` by hand.
+
+Python packages: `numpy scipy shapely pyproj rasterio pyarrow networkx pillow fonttools brotli bpy` (Blender as a module).
+Set `SHIMANAMI_RAW` to a folder for source downloads.
+
+1. Copernicus GLO-30 tiles N33/N34 E132/E133 from the `copernicus-dem-30m` S3 bucket, saved as `dem_n33w.tif`, `dem_n34w.tif`,
+   `dem_n33.tif`, `dem_n34.tif` (`w` = E132), and the ESA WorldCover 2021 v200 tile from `esa-worldcover`, saved as `wc.tif`.
+2. `tools/geo/fetch_overture.py <theme> <type> <out.parquet>` for each Overture type used.
+3. In `tools/geo`: `route.py`, then `bake_terrain.py`, then `bake_vector.py`. The output is byte-for-byte reproducible.
+4. `tools/blender/{bridges,bikes,rider,foliage_tex,plants,props}.py` write to `build/models`; `npm run models` compresses them.
+5. `tools/make-fonts.py` after adding Japanese text (a test tells you when a character is missing).
+
+`node tools/shoot.mjs out tatara:s=35900,hour=9.5` takes screenshots from a running `npm run preview`.
+
+## Guidance and decisions
+[CLAUDE.md](CLAUDE.md) holds the project's guidance; [docs/DECISIONS.md](docs/DECISIONS.md) records what was decided and why.
+
+## Credits
+- Elevation: Copernicus DEM GLO-30, © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.
+- Roads, coast, buildings, places: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), via [Overture Maps Foundation](https://overturemaps.org). The baked files in `public/data` are derived from it and carry the same licence.
+- Land cover: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (CC BY 4.0).
+- Typefaces: Shippori Mincho and Zen Kaku Gothic New (SIL OFL 1.1).
+
+This is a game, not a navigation aid.

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+build/
+tools/geo/raw/
+__pycache__/
+test-results/
+playwright-report/
+*.log
+.vite/

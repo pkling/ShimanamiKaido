@@ -1,0 +1,604 @@
+{
+ "bounds": [
+  -15360.0,
+  -24576.0,
+  19456.0,
+  24576.0
+ ],
+ "length": 74144.0,
+ "crs": "+proj=tmerc +lat_0=34.23 +lon_0=133.1 +k=1 +ellps=WGS84 +units=m",
+ "bridges": [
+  {
+   "id": "innoshima",
+   "en": "Innoshima Bridge",
+   "jp": "因島大橋",
+   "kind": "suspension",
+   "year": 1983,
+   "mid": [
+    7340.0,
+    14089.3
+   ],
+   "u": [
+    -0.88861,
+    -0.45866
+   ],
+   "spans": [
+    250,
+    770,
+    250
+   ],
+   "A": -694,
+   "off": 0.0,
+   "width": 26,
+   "z0": 47,
+   "zm": 52,
+   "z1": 46,
+   "top": 136,
+   "lower": true,
+   "s": [
+    9248,
+    10520
+   ]
+  },
+  {
+   "id": "ikuchi",
+   "en": "Ikuchi Bridge",
+   "jp": "生口橋",
+   "kind": "cable-stayed",
+   "year": 1991,
+   "mid": [
+    4652.9,
+    8236.9
+   ],
+   "u": [
+    -0.72878,
+    -0.68474
+   ],
+   "spans": [
+    150,
+    490,
+    150
+   ],
+   "A": -375,
+   "off": 9.9,
+   "width": 24.1,
+   "z0": 34,
+   "zm": 36,
+   "z1": 31,
+   "top": 127,
+   "s": [
+    20652,
+    21444
+   ]
+  },
+  {
+   "id": "tatara",
+   "en": "Tatara Bridge",
+   "jp": "多々羅大橋",
+   "kind": "cable-stayed",
+   "year": 1999,
+   "mid": [
+    -3305.7,
+    3293.6
+   ],
+   "u": [
+    -0.976,
+    -0.21776
+   ],
+   "spans": [
+    270,
+    890,
+    320
+   ],
+   "A": -788,
+   "off": 13.4,
+   "width": 30.6,
+   "z0": 35,
+   "zm": 40,
+   "z1": 33,
+   "top": 226,
+   "s": [
+    35496,
+    36980
+   ]
+  },
+  {
+   "id": "omishima",
+   "en": "Omishima Bridge",
+   "jp": "大三島橋",
+   "kind": "arch",
+   "year": 1979,
+   "mid": [
+    -4058.3,
+    -1551.6
+   ],
+   "u": [
+    -0.78679,
+    0.61722
+   ],
+   "spans": [
+    297
+   ],
+   "A": -148.5,
+   "off": 8.9,
+   "width": 21,
+   "z0": 36,
+   "zm": 37,
+   "z1": 36,
+   "top": 62,
+   "s": [
+    43796,
+    44100
+   ]
+  },
+  {
+   "id": "hakata",
+   "en": "Hakata Bridge",
+   "jp": "伯方橋",
+   "kind": "girder",
+   "year": 1988,
+   "mid": [
+    -2160.2,
+    -3709.2
+   ],
+   "u": [
+    -0.5827,
+    -0.81269
+   ],
+   "spans": [
+    90,
+    145,
+    90
+   ],
+   "A": -182,
+   "off": -6.6,
+   "width": 16,
+   "z0": 28,
+   "zm": 30,
+   "z1": 31,
+   "top": 31,
+   "s": [
+    48192,
+    48512
+   ]
+  },
+  {
+   "id": "oshima",
+   "en": "Oshima Bridge",
+   "jp": "大島大橋",
+   "kind": "suspension",
+   "year": 1988,
+   "mid": [
+    -2540.9,
+    -4206.4
+   ],
+   "u": [
+    -0.61095,
+    -0.79167
+   ],
+   "spans": [
+    140,
+    560,
+    140
+   ],
+   "A": -445,
+   "off": -5.7,
+   "width": 16,
+   "z0": 33,
+   "zm": 37,
+   "z1": 35,
+   "top": 97,
+   "s": [
+    48544,
+    49392
+   ]
+  },
+  {
+   "id": "kurushima1",
+   "en": "First Kurushima-Kaikyo Bridge",
+   "jp": "来島海峡第一大橋",
+   "kind": "suspension",
+   "year": 1999,
+   "mid": [
+    -8101.0,
+    -11561.5
+   ],
+   "u": [
+    -0.91152,
+    -0.41126
+   ],
+   "spans": [
+    140,
+    600,
+    170
+   ],
+   "A": -459,
+   "off": -11.9,
+   "width": 27,
+   "z0": 45,
+   "zm": 56,
+   "z1": 65,
+   "top": 149,
+   "s": [
+    63448,
+    64360
+   ]
+  },
+  {
+   "id": "kurushima2",
+   "en": "Second Kurushima-Kaikyo Bridge",
+   "jp": "来島海峡第二大橋",
+   "kind": "suspension",
+   "year": 1999,
+   "mid": [
+    -9233.9,
+    -12077.4
+   ],
+   "u": [
+    -0.90987,
+    -0.4149
+   ],
+   "spans": [
+    250,
+    1020,
+    245
+   ],
+   "A": -762,
+   "off": -11.8,
+   "width": 27,
+   "z0": 66,
+   "zm": 72,
+   "z1": 74,
+   "top": 184,
+   "s": [
+    64388,
+    65904
+   ]
+  },
+  {
+   "id": "kurushima3",
+   "en": "Third Kurushima-Kaikyo Bridge",
+   "jp": "来島海峡第三大橋",
+   "kind": "suspension",
+   "year": 1999,
+   "mid": [
+    -10641.9,
+    -12718.8
+   ],
+   "u": [
+    -0.90985,
+    -0.41493
+   ],
+   "spans": [
+    260,
+    1030,
+    280
+   ],
+   "A": -764.5,
+   "off": -11.8,
+   "width": 27,
+   "z0": 74,
+   "zm": 73,
+   "z1": 66,
+   "top": 184,
+   "s": [
+    65932,
+    67432
+   ]
+  }
+ ],
+ "landmarks": [
+  {
+   "kind": "ferry",
+   "en": "Onomichi Station Pier",
+   "jp": "尾道駅前桟橋",
+   "note": "Little ferries have shuttled across this narrow channel for generations. The crossing takes about five minutes.",
+   "lon": 133.1937,
+   "lat": 34.4034,
+   "x": 8615.3,
+   "y": 19238.9,
+   "s": 0,
+   "d": 524
+  },
+  {
+   "kind": "temple",
+   "en": "Senkō-ji",
+   "jp": "千光寺",
+   "note": "Onomichi's hillside temple, looking down over the narrow channel to Mukaishima.",
+   "lon": 133.19876,
+   "lat": 34.41085,
+   "x": 9079.8,
+   "y": 20065.8,
+   "s": 0,
+   "d": 1232
+  },
+  {
+   "kind": "view",
+   "en": "Mukaishima West Coast",
+   "jp": "向島西海岸",
+   "note": "The first open view of the Inland Sea, with Iwashi Island just offshore.",
+   "lon": 133.1745,
+   "lat": 34.3765,
+   "x": 6852.2,
+   "y": 16253.4,
+   "s": 4052,
+   "d": 54
+  },
+  {
+   "kind": "bridge",
+   "en": "Innoshima Bridge",
+   "jp": "因島大橋",
+   "note": "When it opened in 1983 its 770 m main span was Japan's longest. Bicycles ride inside the truss, beneath the cars.",
+   "lon": 133.18016,
+   "lat": 34.35715,
+   "x": 7374.4,
+   "y": 14107.4,
+   "s": 9904,
+   "d": 0
+  },
+  {
+   "kind": "park",
+   "en": "Innoshima Bridge Memorial Park",
+   "jp": "因島大橋記念公園",
+   "note": "A grassy rest stop looking back at the bridge.",
+   "lon": 133.17356,
+   "lat": 34.3557,
+   "x": 6767.4,
+   "y": 13946.1,
+   "s": 11192,
+   "d": 130
+  },
+  {
+   "kind": "view",
+   "en": "Mt. Shirataki",
+   "jp": "白滝山",
+   "note": "About 700 stone Buddhas line the ridge of this small mountain.",
+   "lon": 133.15808,
+   "lat": 34.34459,
+   "x": 5343.9,
+   "y": 12712.7,
+   "s": 14176,
+   "d": 877
+  },
+  {
+   "kind": "castle",
+   "en": "Innoshima Suigun Castle",
+   "jp": "因島水軍城",
+   "note": "A castle-style museum about the Murakami, the 'pirates' who once controlled these straits.",
+   "lon": 133.1664,
+   "lat": 34.32801,
+   "x": 6110.7,
+   "y": 10874.0,
+   "s": 18968,
+   "d": 2059
+  },
+  {
+   "kind": "bridge",
+   "en": "Ikuchi Bridge",
+   "jp": "生口橋",
+   "note": "Completed in 1991, then the longest cable-stayed span in the world at 490 m.",
+   "lon": 133.15032,
+   "lat": 34.30406,
+   "x": 4632.2,
+   "y": 8216.4,
+   "s": 21060,
+   "d": 9
+  },
+  {
+   "kind": "temple",
+   "en": "Kōsan-ji",
+   "jp": "耕三寺",
+   "note": "A vivid temple built by an industrialist in memory of his mother, with a hill of white marble.",
+   "lon": 133.09074,
+   "lat": 34.30505,
+   "x": -852.4,
+   "y": 8325.1,
+   "s": 28676,
+   "d": 103
+  },
+  {
+   "kind": "pagoda",
+   "en": "Kōjō-ji Three-Storied Pagoda",
+   "jp": "向上寺三重塔",
+   "note": "A National Treasure from 1432, standing over Setoda harbour.",
+   "lon": 133.08672,
+   "lat": 34.30688,
+   "x": -1222.4,
+   "y": 8528.2,
+   "s": 28792,
+   "d": 294
+  },
+  {
+   "kind": "beach",
+   "en": "Setoda Sunset Beach",
+   "jp": "瀬戸田サンセットビーチ",
+   "note": "Eight hundred metres of sand, facing west.",
+   "lon": 133.07368,
+   "lat": 34.28066,
+   "x": -2423.5,
+   "y": 5619.9,
+   "s": 32344,
+   "d": 60
+  },
+  {
+   "kind": "citrus",
+   "en": "Lemon Valley",
+   "jp": "レモン谷",
+   "note": "Setoda is Japan's best-known lemon-growing area.",
+   "lon": 133.07132,
+   "lat": 34.26366,
+   "x": -2641.4,
+   "y": 3734.2,
+   "s": 35064,
+   "d": 52
+  },
+  {
+   "kind": "bridge",
+   "en": "Tatara Bridge",
+   "jp": "多々羅大橋",
+   "note": "An 890 m main span, the world's longest cable-stayed span when it opened in 1999. Clap beneath the tower and the echo is called the 'crying dragon'.",
+   "lon": 133.06411,
+   "lat": 34.25969,
+   "x": -3305.6,
+   "y": 3294.0,
+   "s": 36288,
+   "d": 14
+  },
+  {
+   "kind": "monument",
+   "en": "Cyclists' Sanctuary",
+   "jp": "サイクリストの聖地",
+   "note": "The stone monument at Tatara Shimanami Park. A classic place to stop for a photo.",
+   "lon": 133.05439,
+   "lat": 34.25502,
+   "x": -4201.0,
+   "y": 2776.3,
+   "s": 38036,
+   "d": 55
+  },
+  {
+   "kind": "shrine",
+   "en": "Ōyamazumi Shrine",
+   "jp": "大山祇神社",
+   "note": "Over the hill to the west: an ancient shrine famed for its collection of samurai arms and armour.",
+   "lon": 133.00426,
+   "lat": 34.24763,
+   "x": -8819.2,
+   "y": 1959.8,
+   "s": 39500,
+   "d": 4397
+  },
+  {
+   "kind": "view",
+   "en": "Mt. Hiraki Park",
+   "jp": "開山公園",
+   "note": "A hilltop known for around a thousand cherry trees.",
+   "lon": 133.0652,
+   "lat": 34.22851,
+   "x": -3206.4,
+   "y": -164.7,
+   "s": 41808,
+   "d": 990
+  },
+  {
+   "kind": "bridge",
+   "en": "Ōmishima Bridge",
+   "jp": "大三島橋",
+   "note": "The oldest of the route's bridges (1979), and its only arch.",
+   "lon": 133.05634,
+   "lat": 34.21566,
+   "x": -4023.3,
+   "y": -1589.8,
+   "s": 44004,
+   "d": 1
+  },
+  {
+   "kind": "beach",
+   "en": "Hakata S.C. Park",
+   "jp": "伯方S・Cパーク",
+   "note": "A roadside station and beach. Try the Hakata salt ice cream.",
+   "lon": 133.07534,
+   "lat": 34.20262,
+   "x": -2272.8,
+   "y": -3036.9,
+   "s": 47272,
+   "d": 8
+  },
+  {
+   "kind": "bridge",
+   "en": "Hakata-Ōshima Bridge",
+   "jp": "伯方・大島大橋",
+   "note": "Two bridges in one: a girder bridge to tiny Michika Island, then a suspension bridge.",
+   "lon": 133.07238,
+   "lat": 34.19208,
+   "x": -2545.9,
+   "y": -4206.0,
+   "s": 49000,
+   "d": 2
+  },
+  {
+   "kind": "castle",
+   "en": "Murakami Kaizoku Museum",
+   "jp": "村上海賊ミュージアム",
+   "note": "The story of the Noshima Murakami, sea lords of the straits.",
+   "lon": 133.08758,
+   "lat": 34.16888,
+   "x": -1145.1,
+   "y": -6779.7,
+   "s": 52412,
+   "d": 1238
+  },
+  {
+   "kind": "park",
+   "en": "Yoshiumi Rose Park",
+   "jp": "よしうみバラ公園",
+   "note": "Hundreds of rose varieties from around the world.",
+   "lon": 133.04201,
+   "lat": 34.15404,
+   "x": -5347.7,
+   "y": -8424.4,
+   "s": 57976,
+   "d": 80
+  },
+  {
+   "kind": "view",
+   "en": "Kirōsan Observatory",
+   "jp": "亀老山展望公園",
+   "note": "Kengo Kuma's buried observatory, 300 m above the Kurushima Strait.",
+   "lon": 133.03353,
+   "lat": 34.12004,
+   "x": -6132.2,
+   "y": -12195.4,
+   "s": 61876,
+   "d": 1106
+  },
+  {
+   "kind": "park",
+   "en": "Yoshiumi Ikiiki-kan",
+   "jp": "道の駅よしうみいきいき館",
+   "note": "Seafood by the water, and boats out to the tidal currents.",
+   "lon": 133.02202,
+   "lat": 34.12736,
+   "x": -7193.4,
+   "y": -11382.7,
+   "s": 62312,
+   "d": 29
+  },
+  {
+   "kind": "bridge",
+   "en": "Kurushima-Kaikyō Bridges",
+   "jp": "来島海峡大橋",
+   "note": "Three suspension bridges, end to end: four kilometres above one of Japan's fastest tidal straits.",
+   "lon": 133.0,
+   "lat": 34.12124,
+   "x": -9225.3,
+   "y": -12059.7,
+   "s": 65140,
+   "d": 2
+  },
+  {
+   "kind": "park",
+   "en": "Sunrise Itoyama",
+   "jp": "サンライズ糸山",
+   "note": "The southern cycling terminal, with a terrace facing the bridges.",
+   "lon": 132.97755,
+   "lat": 34.11032,
+   "x": -11297.9,
+   "y": -13268.8,
+   "s": 68372,
+   "d": 114
+  },
+  {
+   "kind": "station",
+   "en": "Imabari Station",
+   "jp": "今治駅",
+   "note": "The Shikoku end of the ride, in a city known for towels and shipbuilding.",
+   "lon": 132.9937,
+   "lat": 34.0664,
+   "x": -9812.9,
+   "y": -18142.2,
+   "s": 74132,
+   "d": 30
+  }
+ ]
+}

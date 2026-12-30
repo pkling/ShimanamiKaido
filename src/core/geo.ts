@@ -1,0 +1,123 @@
+/** Decoders for the baked world data. Frame: x = east, z = south (metres), origin 34.23 N 133.10 E. */
+import { clamp, lerp, smoothstep, vnoise } from './math';
+
+export interface BridgeInfo { id: string; en: string; jp: string; kind: 'suspension' | 'cable-stayed' | 'arch' | 'girder'; year: number; mid: [number, number]; u: [number, number]; spans: number[]; A: number; off: number; width: number; z0: number; zm: number; z1: number; top: number; lower?: boolean; s: [number, number] }
+export interface Landmark { kind: string; en: string; jp: string; note: string; lon: number; lat: number; x: number; y: number; s: number; d: number }
+export interface WorldInfo { bounds: [number, number, number, number]; length: number; bridges: BridgeInfo[]; landmarks: Landmark[] }
+
+export const LC = { water: 0, forest: 1, shrub: 2, grass: 3, crop: 4, built: 5, rock: 6, sand: 7, orchard: 8, wetland: 9 } as const;
+
+export async function gunzip(buf: ArrayBuffer): Promise<ArrayBuffer> {
+  const h = new Uint8Array(buf, 0, 2);
+  if (h[0] !== 0x1f || h[1] !== 0x8b) return buf; // a server or proxy already decoded it
+  return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+
+export class Route {
+  readonly n: number; readonly step: number; readonly length: number;
+  /** flag: 0 ground, 1..9 bridge index + 1, 100 viaduct. path: 1 = dedicated cycle path, 0 = shared road. */
+  constructor(readonly x: Float32Array, readonly z: Float32Array, readonly h: Float32Array, readonly flag: Uint8Array, readonly path: Uint8Array, step: number) {
+    this.n = x.length; this.step = step; this.length = (this.n - 1) * step;
+  }
+  static decode(buf: ArrayBuffer) {
+    const [n, step] = new Float32Array(buf, 0, 2), f = new Float32Array(buf, 8, n * 3), z = f.slice(n, 2 * n).map((v) => -v), o = 8 + 12 * n;
+    return new Route(f.slice(0, n), z, f.slice(2 * n), new Uint8Array(buf, o, n), new Uint8Array(buf, o + n, n), step);
+  }
+  private cat(a: Float32Array, i: number, t: number) {
+    const m = this.n - 1, p0 = a[Math.max(i - 1, 0)], p1 = a[i], p2 = a[Math.min(i + 1, m)], p3 = a[Math.min(i + 2, m)];
+    return p1 + 0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)));
+  }
+  index(s: number) { return clamp(Math.floor(s / this.step), 0, this.n - 2); }
+  /** Position on the centreline, plus unit tangent (southbound) and gradient. */
+  at(s: number) {
+    s = clamp(s, 0, this.length); const i = this.index(s), t = s / this.step - i, e = 0.25;
+    const x = this.cat(this.x, i, t), z = this.cat(this.z, i, t), h = this.cat(this.h, i, t);
+    const s1 = Math.min(s + e * this.step, this.length), s0 = Math.max(s - e * this.step, 0), i1 = this.index(s1), i0 = this.index(s0);
+    let tx = this.cat(this.x, i1, s1 / this.step - i1) - this.cat(this.x, i0, s0 / this.step - i0), tz = this.cat(this.z, i1, s1 / this.step - i1) - this.cat(this.z, i0, s0 / this.step - i0);
+    const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+    const grade = (this.cat(this.h, i1, s1 / this.step - i1) - this.cat(this.h, i0, s0 / this.step - i0)) / (s1 - s0);
+    return { x, z, h, tx, tz, grade, flag: this.flag[i], path: this.path[i] };
+  }
+  /** Smoothed gradient the legs feel, over about a bicycle and a half. */
+  gradeAt(s: number) { const a = this.at(s - 10), b = this.at(s + 10); return (b.h - a.h) / Math.max(1, Math.min(s + 10, this.length) - Math.max(s - 10, 0)); }
+  widthAt(s: number) { let w = 0; for (const o of [-16, -8, 0, 8, 16]) w += this.path[this.index(clamp(s + o, 0, this.length))] ? 3.0 : 6.0; return w / 5; }
+}
+
+export class Terrain {
+  readonly GH = 32; readonly GC = 16; readonly W: number; readonly N: number;
+  constructor(readonly nw: number, readonly nh: number, readonly h: Float32Array, readonly cw: number, readonly ch: number, readonly coast: Uint8Array, readonly lc: Uint8Array, bounds: number[]) { this.W = bounds[0]; this.N = -bounds[3]; }
+  static decode(buf: ArrayBuffer, bounds: number[]) {
+    const [nw, nh, cw, ch] = new Int32Array(buf, 0, 4), n = nw * nh, b = new Uint8Array(buf, 16), h = new Float32Array(n), coast = new Uint8Array(cw * ch);
+    for (let r = 0; r < nh; r++) { let v = 0; for (let c = 0; c < nw; c++) { const i = r * nw + c; v = ((v + (b[i] | (b[n + i] << 8))) << 16) >> 16; h[i] = v / 10; } }
+    for (let r = 0, o = 2 * n; r < ch; r++) { let v = 0; for (let c = 0; c < cw; c++) { const i = r * cw + c; v = (v + b[o + i]) & 255; coast[i] = v; } }
+    return new Terrain(nw, nh, h, cw, ch, coast, new Uint8Array(buf, 16 + 2 * n + cw * ch, cw * ch), bounds);
+  }
+  /** Bicubic height of the 32 m ground grid. */
+  base(x: number, z: number) {
+    const u = (x - this.W) / this.GH - 0.5, v = (z - this.N) / this.GH - 0.5, nw = this.nw, nh = this.nh, H = this.h;
+    const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j; let out = 0;
+    const wx0 = a * (-0.5 + a * (1 - 0.5 * a)), wx1 = 1 + a * a * (1.5 * a - 2.5), wx2 = a * (0.5 + a * (2 - 1.5 * a)), wx3 = a * a * (0.5 * a - 0.5);
+    const c0 = clamp(i - 1, 0, nw - 1), c1 = clamp(i, 0, nw - 1), c2 = clamp(i + 1, 0, nw - 1), c3 = clamp(i + 2, 0, nw - 1);
+    const wy = [b * (-0.5 + b * (1 - 0.5 * b)), 1 + b * b * (1.5 * b - 2.5), b * (0.5 + b * (2 - 1.5 * b)), b * b * (0.5 * b - 0.5)];
+    for (let k = 0; k < 4; k++) { const r = clamp(j - 1 + k, 0, nh - 1) * nw; out += wy[k] * (H[r + c0] * wx0 + H[r + c1] * wx1 + H[r + c2] * wx2 + H[r + c3] * wx3); }
+    return out;
+  }
+  /** Signed distance to the shoreline in metres, positive on land. */
+  shore(x: number, z: number) {
+    const u = clamp((x - this.W) / this.GC - 0.5, 0, this.cw - 1.001), v = clamp((z - this.N) / this.GC - 0.5, 0, this.ch - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * this.cw + i, C = this.coast;
+    const q = (lerp(lerp(C[k], C[k + 1], a), lerp(C[k + this.cw], C[k + this.cw + 1], a), b) - 128) / 127, m = Math.min(Math.abs(q), 0.995);
+    return Math.sign(q) * (100 * m) / (1 - m);
+  }
+  cover(x: number, z: number) { const c = clamp(Math.floor((x - this.W) / this.GC), 0, this.cw - 1), r = clamp(Math.floor((z - this.N) / this.GC), 0, this.ch - 1); return this.lc[r * this.cw + c]; }
+  /** Ground before road earthworks. */
+  natural(x: number, z: number) {
+    const sd = this.shore(x, z);
+    if (sd < -90) return -Math.min(38, 0.4 - sd * 0.085);
+    let h = this.base(x, z); const forest = this.cover(x, z) === LC.forest ? 1 : 0.18;
+    h += forest * clamp(h * 0.12, 0, 1) * (vnoise(x / 23, z / 23) * 1.3 + vnoise(x / 9, z / 9) * 0.45);
+    if (sd > 60) return Math.max(h, 1.6);
+    const land = Math.max(h, 0.9 + Math.max(0, sd) * 0.03), sea = -0.5 - Math.max(0, -sd) * 0.085, soft = this.cover(x, z) === LC.sand ? 26 : 4;
+    return lerp(sea, land, smoothstep(-soft, soft * 0.6, sd));
+  }
+}
+
+/** Fast nearest-point lookups on the route, and the cut-and-fill they impose on the ground. */
+export class Earthworks {
+  private cells = new Map<number, number[]>(); private C = 48;
+  constructor(readonly route: Route, readonly terrain: Terrain) { for (let i = 0; i < route.n; i++) { const k = this.key(route.x[i], route.z[i]); let a = this.cells.get(k); if (!a) this.cells.set(k, (a = [])); a.push(i); } }
+  private key(x: number, z: number) { return Math.floor(x / this.C) * 100003 + Math.floor(z / this.C); }
+  /** Is any part of the route within one cell (48 m) of this box? */
+  touches(x0: number, z0: number, x1: number, z1: number) { for (let a = Math.floor(x0 / this.C) - 1; a <= Math.floor(x1 / this.C) + 1; a++) for (let b = Math.floor(z0 / this.C) - 1; b <= Math.floor(z1 / this.C) + 1; b++) if (this.cells.has(a * 100003 + b)) return true; return false; }
+  /** Nearest route segments; `ground` skips bridges. Returns squared distance Infinity when nothing is close. */
+  nearest(x: number, z: number, wantGround: boolean) {
+    const R = this.route, a = Math.floor(x / this.C), b = Math.floor(z / this.C); let bd = Infinity, bi = -1, bt = 0;
+    for (let p = a - 1; p <= a + 1; p++) for (let q = b - 1; q <= b + 1; q++) {
+      const l = this.cells.get(p * 100003 + q); if (!l) continue;
+      for (const i of l) {
+        if (i >= R.n - 1 || (R.flag[i] === 0) !== wantGround) continue;
+        const dx = R.x[i + 1] - R.x[i], dz = R.z[i + 1] - R.z[i], px = x - R.x[i], pz = z - R.z[i], t = clamp((px * dx + pz * dz) / (dx * dx + dz * dz), 0, 1), ex = px - dx * t, ez = pz - dz * t, d = ex * ex + ez * ez;
+        if (d < bd) { bd = d; bi = i; bt = t; }
+      }
+    }
+    return { d2: bd, i: bi, h: bi < 0 ? 0 : lerp(R.h[bi], R.h[bi + 1], bt) };
+  }
+  height(x: number, z: number, near = true) {
+    let h = this.terrain.natural(x, z); if (!near) return h;
+    const g = this.nearest(x, z, true);
+    if (g.d2 < 2304) { const d = Math.sqrt(g.d2), half = this.route.path[g.i] ? 2.6 : 4.4, dh = Math.abs(h - g.h), w = clamp(3 + dh * 1.7, 5, 40); h = lerp(g.h - 0.12, h, smoothstep(half, half + w, d)); }
+    const v = this.nearest(x, z, false);
+    if (v.d2 < 400) h = Math.min(h, v.h - 1.2 + Math.max(0, Math.sqrt(v.d2) - 7) * 0.9);
+    return h;
+  }
+}
+
+export interface Lines { cls: Uint8Array; start: Uint32Array; xyz: Float32Array[]; count: number }
+export interface Scenery { n: number; bx: Float32Array; bz: Float32Array; bw: Uint8Array; bd: Uint8Array; rot: Uint8Array; bh: Uint8Array; type: Uint8Array; roads: Lines; motorways: Lines; rails: Lines; sea: Lines; pylons: Float32Array }
+export function decodeScenery(buf: ArrayBuffer): Scenery {
+  const dv = new DataView(buf); let o = 0; const i32 = () => { const v = dv.getInt32(o, true); o += 4; return v; }, u8 = (n: number) => { const a = new Uint8Array(buf, o, n); o += n; return a; }, f32 = (n: number) => { const a = new Float32Array(buf.slice(o, o + 4 * n)); o += 4 * n; return a; };
+  const n = i32(), bx = f32(n), bz = f32(n).map((v) => -v), [bw, bd, rot, bh, type] = [0, 0, 0, 0, 0].map(() => u8(n));
+  const lines = (): Lines => { const c = i32(), cls = u8(c), cnt = new Uint16Array(buf.slice(o, o + 2 * c)); o += 2 * c; const start = new Uint32Array(c + 1); for (let i = 0; i < c; i++) start[i + 1] = start[i] + cnt[i]; const m = start[c], x = f32(m), y = f32(m), h = f32(m); return { cls, start, count: c, xyz: [x, h, y.map((v) => -v)] }; };
+  const roads = lines(), motorways = lines(), rails = lines(), sea = lines(), np = i32(), px = f32(np), py = f32(np), pylons = new Float32Array(np * 2);
+  for (let i = 0; i < np; i++) { pylons[2 * i] = px[i]; pylons[2 * i + 1] = -py[i]; }
+  return { n, bx, bz, bw, bd, rot, bh, type, roads, motorways, rails, sea, pylons };
+}

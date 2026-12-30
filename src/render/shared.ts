@@ -4,6 +4,7 @@ export const shared = {
   uSkyLUT: { value: null as THREE.Texture | null }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunColor: { value: new THREE.Color(1, 1, 1) },
   uHaze: { value: new THREE.Vector4(1, 1, 1, 1) }, // rgb: extinction per metre, a: inverse scale height
   uTime: { value: 0 }, uWind: { value: new THREE.Vector2(1, 0.3) }, uNoise: { value: null as THREE.Texture | null }, uCloudShadow: { value: 0.5 }, uCloudOff: { value: new THREE.Vector2() }, uCloudCover: { value: 0.4 }, uNight: { value: 0 },
+  uClose: { value: null as THREE.DepthTexture | null }, uCloseM: { value: new THREE.Matrix4() }, uCloseOn: { value: 0 }, // the rider's own shadow, see close-shadow.ts
 };
 export type Shared = typeof shared;
 
@@ -30,14 +31,23 @@ uniform sampler2D uNoise; uniform float uCloudShadow; uniform vec2 uCloudOff; un
 float cloudShadowAt(vec3 wp){ vec2 p = (wp.xz + uSunDir.xz/max(uSunDir.y,.12)*(1300.-wp.y) + uCloudOff)/9000.; float n = textureLod(uNoise,p,3.5).r+texture2D(uNoise,p*3.7).g*.06; return 1.-uCloudShadow*smoothstep(1.-uCloudCover+.02,1.-uCloudCover+.16,n); }
 #endif
 `;
+/** Rider's shadow at a camera-relative point. Its edge softens with distance as the sun's disc makes it (half a degree across). */
+const CLOSE_GLSL = /* glsl */ `
+uniform sampler2DShadow uClose; uniform mat4 uCloseM; uniform float uCloseOn;
+float closeShadow(vec3 rel, vec3 n){
+  if(uCloseOn<.5) return 1.; vec3 p=(uCloseM*vec4(rel+n*.008,1.)).xyz; if(p.x<=0.||p.x>=1.||p.y<=0.||p.y>=1.||p.z<=0.) return 1.;
+  float r=.0022+.0045*max(p.z-.5,0.), z=min(p.z-.002,.9999), a=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2831853, s=0.;
+  for(int i=0;i<12;i++){ float q=sqrt((float(i)+.5)/12.)*r, t=float(i)*2.3999632+a; s+=texture(uClose,vec3(p.xy+vec2(cos(t),sin(t))*q,z)); }
+  return mix(s/12.,1.,smoothstep(12.,30.,p.z));
+}`;
 let installed = false;
 export function installChunks() {
   if (installed) return; installed = true; const C = THREE.ShaderChunk;
   C.fog_pars_vertex = '#ifdef USE_FOG\n varying vec3 vRel;\n#endif';
   C.fog_vertex = '#ifdef USE_FOG\n vRel = transpose(mat3(viewMatrix))*mvPosition.xyz;\n#endif';
-  C.fog_pars_fragment = `#ifdef USE_FOG\n varying vec3 vRel;\n uniform float uNight;\n ${SKY_GLSL}\n ${NOISE_GLSL}\n#endif`;
+  C.fog_pars_fragment = `#ifdef USE_FOG\n varying vec3 vRel;\n uniform float uNight;\n ${SKY_GLSL}\n ${NOISE_GLSL}\n ${CLOSE_GLSL}\n#endif`;
   C.fog_fragment = '#ifdef USE_FOG\n gl_FragColor.rgb = aerial(gl_FragColor.rgb, vRel, cameraPosition.y);\n#endif';
-  C.lights_fragment_begin = C.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n#ifdef USE_FOG\n directLight.color *= cloudShadowAt(vRel+cameraPosition);\n#endif');
+  C.lights_fragment_begin = C.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n#ifdef USE_FOG\n directLight.color *= cloudShadowAt(vRel+cameraPosition)*closeShadow(vRel,transpose(mat3(viewMatrix))*geometryNormal);\n#endif');
   // every built-in material picks the shared uniforms up without further ceremony
   THREE.Material.prototype.onBeforeCompile = function (s) { Object.assign(s.uniforms, shared); };
 }

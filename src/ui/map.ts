@@ -2,6 +2,16 @@ import type { Route, Terrain, WorldInfo } from '../core/geo';
 import type { Direction } from '../core/save';
 /** `dir` turns on the travel arrows along what is left of the ride; `start` and `finish` name its two ends; `phase` (seconds) makes the arrows drift. */
 export interface View { cx: number; cz: number; mpp: number; s: number; heading?: number; labels?: boolean; dir?: Direction; start?: string; finish?: string; phase?: number }
+/** Chevrons along the rest of the route, evenly spaced on screen, pointing the way you will ride and drifting that way as `phase` grows. */
+export function chevrons(R: Route, o: Pick<View, 'dir' | 's' | 'mpp' | 'phase'>, X: (p: number) => number, Y: (p: number) => number) {
+  const g = o.dir === 'south' ? 1 : -1, end = o.dir === 'south' ? R.length : 0, gap = 46, step = 4, out: { s: number; x: number; y: number; angle: number }[] = [];
+  let d = gap * (0.65 - (((o.phase ?? 0) * 0.28) % 1)), px = NaN, py = NaN;   // less of a head start as time passes, so each arrow sits further along the ride
+  for (let s = o.s; (end - s) * g > 0; s += g * step * o.mpp * 0.5) {
+    const p = R.at(s), a = X(p.x), b = Y(p.z); if (!Number.isNaN(px)) d += Math.hypot(a - px, b - py); px = a; py = b; if (d < gap) continue; d -= gap;
+    const q = R.at(Math.max(0, Math.min(R.length, s + g * 9 * o.mpp))); if (Math.min(Math.abs(s - o.s), Math.abs(end - s)) / o.mpp > 20) out.push({ s, x: a, y: b, angle: Math.atan2(Y(q.z) - b, X(q.x) - a) });
+  }
+  return out;
+}
 /** A quiet chart of the islands, drawn once from the same data the terrain uses. */
 export class Chart {
   readonly base: HTMLCanvasElement; readonly k = 1 / 32;
@@ -21,10 +31,9 @@ export class Chart {
   }
   /** Compass course (radians clockwise from north) over the next kilometre and a half of the ride. */
   course(s: number, dir: Direction) { const R = this.R, g = dir === 'south' ? 1 : -1, a = R.at(s), b = R.at(Math.max(0, Math.min(R.length, s + g * 1500))), c = Math.hypot(b.x - a.x, b.z - a.z) > 1 ? b : R.at(s - g * 1500), k = c === b ? 1 : -1; return Math.atan2((c.x - a.x) * k, -(c.z - a.z) * k); }
-  /** Chevrons along the rest of the route, evenly spaced on screen, pointing the way you will ride. */
   private arrows(o: View, x: CanvasRenderingContext2D, X: (p: number) => number, Y: (p: number) => number) {
-    const R = this.R, g = o.dir === 'south' ? 1 : -1, end = o.dir === 'south' ? R.length : 0, gap = 46, step = 4; let d = gap * (((o.phase ?? 0) * 0.28) % 1) - gap * 0.35, px = NaN, py = NaN; x.lineCap = 'round'; x.lineJoin = 'round';
-    for (let s = o.s; (end - s) * g > 0; s += g * step * o.mpp * 0.5) { const p = R.at(s), a = X(p.x), b = Y(p.z); if (!Number.isNaN(px)) { d += Math.hypot(a - px, b - py); if (d >= gap) { d -= gap; const q = R.at(Math.max(0, Math.min(R.length, s + g * 9 * o.mpp))), t = Math.atan2(Y(q.z) - b, X(q.x) - a), far = Math.min(Math.abs(s - o.s), Math.abs(end - s)) / o.mpp; if (far > 20) { x.save(); x.translate(a, b); x.rotate(t); for (const [c, lw] of [['#17282f', 6.5], ['#ffd84a', 3.2]] as const) { x.beginPath(); x.moveTo(-4.5, -7); x.lineTo(4, 0); x.lineTo(-4.5, 7); x.strokeStyle = c; x.lineWidth = lw; x.stroke(); } x.restore(); } } } px = a; py = b; }
+    x.lineCap = 'round'; x.lineJoin = 'round';
+    for (const c of chevrons(this.R, o, X, Y)) { x.save(); x.translate(c.x, c.y); x.rotate(c.angle); for (const [col, lw] of [['#17282f', 6.5], ['#ffd84a', 3.2]] as const) { x.beginPath(); x.moveTo(-4.5, -7); x.lineTo(4, 0); x.lineTo(-4.5, 7); x.strokeStyle = col; x.lineWidth = lw; x.stroke(); } x.restore(); }
   }
   private tag(x: CanvasRenderingContext2D, text: string, a: number, b: number, w: number, h: number, bold: boolean) { x.font = `700 15px "Zen Kaku Gothic New", sans-serif`; const tw = x.measureText(text).width + 20, right = a + 18 + tw < w - 6, l = right ? a + 18 : Math.max(6, a - 18 - tw), t = Math.max(6, Math.min(h - 34, b - 14)); x.beginPath(); x.roundRect(l, t, tw, 28, 6); x.fillStyle = bold ? '#ffd84a' : '#f4f1e8'; x.shadowColor = 'rgba(8,24,30,.55)'; x.shadowBlur = 10; x.fill(); x.shadowBlur = 0; x.fillStyle = '#12272e'; x.textBaseline = 'middle'; x.fillText(text, l + 10, t + 15); }
   profile(cv: HTMLCanvasElement, s: number, flip: boolean) { const dpr = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight; if (!w) return; if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); } const x = cv.getContext('2d')!; x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h); const R = this.R, px = (q: number) => (flip ? 1 - q / R.length : q / R.length) * w, py = (v: number) => h - 2 - (v / 82) * (h - 5); const shape = (c: string, a: number, b: number) => { x.save(); x.beginPath(); x.rect(a, 0, b - a, h); x.clip(); x.beginPath(); x.moveTo(px(0), h); for (let i = 0; i < R.n; i += 24) x.lineTo(px(i * R.step), py(R.h[i])); x.lineTo(px(R.length), h); x.closePath(); x.fillStyle = c; x.fill(); x.restore(); }; const at = px(s); shape('rgba(255,255,255,.34)', at, w); shape('rgba(255,255,255,.92)', 0, at); x.fillStyle = '#ffd84a'; x.fillRect(at - 1, 0, 2, h); }

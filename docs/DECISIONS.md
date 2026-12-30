@@ -65,6 +65,7 @@ Newest at the bottom of each section. Status is *accepted* unless noted.
   without a native speaker's review. Landmark notes in Japanese live there too; the English ones come with the map data.
 - **P10. The planner shows which way you ride** (owner's guidance): named start and finish, arrows moving along the ride, a marker pointing
   the right way, and the direction in words. The part of the route you skip is greyed.
+  The arrows must drift towards the finish as well as point at it, in both directions; a unit test checks this.
 
 ## Testing and hosting
 - **T1. Tests run on every PR and push**, and again before each deploy. Pages gets the exact files that were tested.

@@ -6,7 +6,7 @@ BIKES = dict(
  cross=dict(R=.342, tyre=.016, wb=1.045, bbz=.272, bby=-.085, seat=.955, seat_a=73.5, head_a=71, head=.145, bar=(.40, 1.0, .285), reach=.02, spokes=24, crank=.17, paint="#1c6e8c", accent="#f2efe6", kind="cross"),
  ebike=dict(R=.348, tyre=.024, wb=1.10, bbz=.285, bby=-.10, seat=.94, seat_a=72.5, head_a=69.5, head=.165, bar=(.36, 1.07, .31), reach=.05, spokes=28, crank=.17, paint="#3b4249", accent="#d9a441", kind="ebike"),
  mamachari=dict(R=.33, tyre=.0205, wb=1.17, bbz=.27, bby=-.13, seat=.86, seat_a=69, head_a=69, head=.16, bar=(.17, 1.02, .27), reach=.09, spokes=28, crank=.16, paint="#b7413a", accent="#e9e4d8", kind="mamachari"),
- kids=dict(R=.254, tyre=.025, wb=.80, bbz=.225, bby=-.07, seat=.615, seat_a=71, head_a=69, head=.10, bar=(.25, .735, .24), reach=.03, spokes=20, crank=.115, paint="#ff7a1a", accent="#20b2aa", kind="kids"),
+ kids=dict(R=.254, tyre=.025, wb=.80, bbz=.225, bby=-.07, seat=.615, seat_a=71, head_a=69, head=.10, bar=(.25, .735, .24), reach=.03, spokes=20, crank=.115, paint="#ff5fa2", accent="#ffe1ec", kind="kids"),
 )
 def curve(pts, n=6):
     """Catmull-Rom through the points, for tubes that sweep instead of kink."""

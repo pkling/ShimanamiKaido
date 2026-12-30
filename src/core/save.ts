@@ -1,14 +1,15 @@
 import { BIKE_IDS, type BikeId } from './bikes';
+import type { Lang } from './i18n';
 import { clamp } from './math';
 /** 'south' = Onomichi to Imabari, 'north' = Imabari to Onomichi. */
 export type Direction = 'south' | 'north';
 export type Quality = 'auto' | 'low' | 'medium' | 'high' | 'ultra';
 export interface Ride { dir: Direction; bike: BikeId; /** metres from the Onomichi end, whichever way you ride */ s: number; hour: number; weather: Weather; odo: number; seconds: number; updated: number; finished: boolean }
 export type Weather = 'clear' | 'haze' | 'cloudy';
-export interface Settings { quality: Quality; volume: number; music: number; flow: boolean; pace: 1 | 2 | 4; units: 'km' | 'mi'; reducedMotion: boolean; hud: boolean; camera: number }
+export interface Settings { quality: Quality; volume: number; music: number; flow: boolean; pace: 1 | 2 | 4; units: 'km' | 'mi'; reducedMotion: boolean; hud: boolean; camera: number; /** null: follow the browser */ lang: Lang | null; muted: boolean }
 export interface SaveData { version: 2; current: Direction | null; rides: Partial<Record<Direction, Ride>>; stamps: Record<string, number>; totalKm: number; settings: Settings }
 export const SAVE_KEY = 'shimanami-kaido/save';
-export const DEFAULT_SETTINGS: Settings = { quality: 'auto', volume: 0.8, music: 0.5, flow: true, pace: 1, units: 'km', reducedMotion: false, hud: true, camera: 0 };
+export const DEFAULT_SETTINGS: Settings = { quality: 'auto', volume: 0.8, music: 0.5, flow: true, pace: 1, units: 'km', reducedMotion: false, hud: true, camera: 0, lang: null, muted: false };
 export const emptySave = (): SaveData => ({ version: 2, current: null, rides: {}, stamps: {}, totalKm: 0, settings: { ...DEFAULT_SETTINGS } });
 const num = (v: unknown, d: number, a: number, b: number) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, a, b) : d);
 const one = <T>(v: unknown, l: readonly T[], d: T) => (l.includes(v as T) ? (v as T) : d);
@@ -28,7 +29,7 @@ export function sanitize(raw: unknown, length: number): SaveData {
   for (const [k, v] of Object.entries(obj(o.stamps))) if (typeof v === 'number' && Number.isFinite(v)) out.stamps[k.slice(0, 80)] = v;
   out.totalKm = num(o.totalKm, 0, 0, 1e9);
   const D = DEFAULT_SETTINGS;
-  out.settings = { quality: one(st.quality, ['auto', 'low', 'medium', 'high', 'ultra'] as const, D.quality), volume: num(st.volume, D.volume, 0, 1), music: num(st.music, D.music, 0, 1), flow: typeof st.flow === 'boolean' ? st.flow : D.flow, pace: one(st.pace, [1, 2, 4] as const, D.pace), units: one(st.units, ['km', 'mi'] as const, D.units), reducedMotion: typeof st.reducedMotion === 'boolean' ? st.reducedMotion : D.reducedMotion, hud: typeof st.hud === 'boolean' ? st.hud : D.hud, camera: Math.round(num(st.camera, 0, 0, 3)) };
+  out.settings = { quality: one(st.quality, ['auto', 'low', 'medium', 'high', 'ultra'] as const, D.quality), volume: num(st.volume, D.volume, 0, 1), music: num(st.music, D.music, 0, 1), flow: typeof st.flow === 'boolean' ? st.flow : D.flow, pace: one(st.pace, [1, 2, 4] as const, D.pace), units: one(st.units, ['km', 'mi'] as const, D.units), reducedMotion: typeof st.reducedMotion === 'boolean' ? st.reducedMotion : D.reducedMotion, hud: typeof st.hud === 'boolean' ? st.hud : D.hud, camera: Math.round(num(st.camera, 0, 0, 3)), lang: one(st.lang, ['en', 'ja', null] as const, null), muted: st.muted === true };
   return out;
 }
 export class SaveStore {

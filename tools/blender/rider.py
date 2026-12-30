@@ -310,11 +310,11 @@ def dress(s, name):
         pass; g, c = arms_from(s, 1.30); skin_mesh(s, fm, [(g, c), legs_from(s, 1.66)]); socks(s, mat("sock", srgb("#f4f3ee"), .9), 1.90); shoes(s, mat("shoe", srgb("#f0ede6"), .7), mat("sole", srgb("#f4f2ec"), .7), mat("shoe_flash", srgb("#c98f7c"), .7), mat("lace", srgb("#f8f6f0"), .85))
         helmet(s, mat("helmet", srgb("#e8dcc6"), .5), mat("helmet_dark", srgb("#5b463a"), .7), "city"); hair(s, hm, "pony", mat("tie", srgb("#c4574c"), .8), seed=2)
     else:
-        te, sh, red = mat("jersey", srgb("#ffd23f"), .88), mat("shorts", srgb("#2f6fb0"), .85), mat("jersey_trim", srgb("#ef476f"), .8)
+        te, sh, red = mat("jersey", srgb("#ff8dbb"), .88), mat("shorts", srgb("#d4407c"), .85), mat("jersey_trim", srgb("#c92f6c"), .8)
         low = bottoms(s, "shorts", sh, .86, off=.006, loose=.022, relax=8, soft=.08)
         tee = top(s, "tee", te, .80, -.03, off=.006, loose=.012, relax=8, flare=.016, soft=.07, neckz=.1, decorate=cuffs(red, .70, 1), over=low)
-        g, c = arms_from(s, .66); skin_mesh(s, fm, [(g, c), legs_from(s, .72)]); socks(s, mat("sock", srgb("#f4f3ee"), .9), 1.60); shoes(s, mat("shoe", srgb("#f4f1ea"), .6), mat("sole", srgb("#f4f1ea"), .7), red, mat("lace", srgb("#2f6fb0"), .8))
-        helmet(s, mat("helmet", srgb("#f4f1ea"), .3), dark, "peak", trim=red); hair(s, hm, "bunches", mat("tie", srgb("#ffd23f"), .7), seed=4); rucksack(s, mat("bag", srgb("#20b2aa"), .8), mat("bag_trim", srgb("#0f6f73"), .8), dark, tee)
+        g, c = arms_from(s, .66); skin_mesh(s, fm, [(g, c), legs_from(s, .72)]); socks(s, mat("sock", srgb("#f4f3ee"), .9), 1.60); shoes(s, mat("shoe", srgb("#f4f1ea"), .6), mat("sole", srgb("#f4f1ea"), .7), red, mat("lace", srgb("#ff8dbb"), .8))
+        helmet(s, mat("helmet", srgb("#ff6fa8"), .3), dark, "peak", trim=red); hair(s, hm, "bunches", mat("tie", srgb("#ffe1ec"), .7), seed=4); rucksack(s, mat("bag", srgb("#f8bcd4"), .8), mat("bag_trim", srgb("#c92f6c"), .8), dark, tee)
 KEEP = dict(jersey=.40, polo=.32, gilet=.36, tee=.35, blouse=.36, bibs=.32, trousers=.42, shorts=.46, skin_limb=.36, glove=.40, skin_head=.52, helmet=.62, hair=.6, tail_hair=.6, sock=.4, shades=.5, strap=.6, straps=.6, shoeL=.85, shoeR=.85)
 def thin(s):
     """Spend triangles where they show: drop what kit covers, collapse flat cloth, keep folds."""

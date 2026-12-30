@@ -1,3 +1,4 @@
+import { fontText } from '../../tools/font-text.mjs';
 import { RIG_BONES } from '../../src/render/rider';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { NodeIO, type Document } from '@gltf-transform/core';
@@ -22,7 +23,8 @@ describe('models', () => {
   it('bridges are as long as the real ones', () => { for (const b of info.bridges) { let lo = 1e9, hi = -1e9; for (const n of docs.get(`bridge_${b.id}`)!.getRoot().listNodes()) { const m = n.getMesh(); if (!m) continue; const w = n.getWorldMatrix(); for (const p of m.listPrimitives()) { const a = p.getAttribute('POSITION')!, v = [0, 0, 0]; for (let i = 0; i < a.getCount(); i++) { a.getElement(i, v); const x = w[0] * v[0] + w[4] * v[1] + w[8] * v[2] + w[12]; const z = w[2] * v[0] + w[6] * v[1] + w[10] * v[2] + w[14]; const q = Math.abs(x) > Math.abs(z) ? x : z; lo = Math.min(lo, q); hi = Math.max(hi, q); } } } const len = b.spans.reduce((s, c) => s + c); expect(hi - lo, b.id).toBeGreaterThan(len - 5); expect(hi - lo, b.id).toBeLessThan(len * 1.35 + 60); } });
 });
 describe('type', () => {
-  const css = readFileSync('src/ui/fonts.css', 'utf8'), ranges = [...css.matchAll(/unicode-range:([^;}]+)/gi)].flatMap((m) => m[1].split(',')).map((r) => r.trim().replace(/^U\+/i, '').split('-').map((h) => parseInt(h, 16))).map(([a, b]) => [a, b ?? a]);
-  it('has a glyph for every Japanese character on screen', () => { const text = [readFileSync('src/ui/ui.ts', 'utf8'), readFileSync('src/core/journey.ts', 'utf8'), readFileSync('src/core/bikes.ts', 'utf8'), JSON.stringify(info.landmarks), info.bridges.map((b) => b.jp).join('')].join(''); const missing = [...new Set(text)].filter((c) => /[\u3040-\u30ff\u3400-\u9fff]/.test(c) && !ranges.some(([a, b]) => c.codePointAt(0)! >= a && c.codePointAt(0)! <= b)); expect(missing).toEqual([]); });
+  const css = readFileSync('src/ui/fonts.css', 'utf8');
+  const faces = [...css.matchAll(/@font-face \{([^}]+)\}/g)].map((m) => ({ family: /family: '([^']+)'/.exec(m[1])![1], weight: +/weight: (\d+)/.exec(m[1])![1], has: new Set(/unicode-range:([^;}]+)/i.exec(m[1])![1].split(',').flatMap((r) => { const [a, b] = r.trim().replace(/^U\+/i, '').split('-').map((h) => parseInt(h, 16)); return Array.from({ length: (b ?? a) - a + 1 }, (_, i) => a + i); })) }));
+  it.each([['Zen Kaku Gothic New', 400, 'all'], ['Zen Kaku Gothic New', 700, 'strong'], ['Shippori Mincho', 700, 'strong']] as const)('%s %i has every Japanese character it is asked to show', (fam, w, set) => { const f = faces.filter((q) => q.family === fam && q.weight === w); expect(f.length).toBeGreaterThan(0); expect([...new Set(fontText()[set])].filter((c) => /[\u3000-\u30ff\u3400-\u9fff\uff00-\uffef]/.test(c) && !f.some((q) => q.has.has(c.codePointAt(0)!)))).toEqual([]); });
   it('ships every font file the stylesheet names', () => { for (const [, u] of css.matchAll(/url\(['"]?([^'")]+)/g)) expect(statSync(`public/fonts/${u.split('/').pop()}`).size).toBeGreaterThan(500); });
 });

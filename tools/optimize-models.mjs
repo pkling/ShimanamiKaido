@@ -1,6 +1,6 @@
 // build/models/*.glb (raw Blender export) -> public/models/*.glb (quantised, meshopt-compressed)
 import { NodeIO } from '@gltf-transform/core';
-import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
+import { ALL_EXTENSIONS, EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions';
 import { dedup, prune, weld, meshopt, reorder, quantize } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
 import { readdirSync, mkdirSync, statSync } from 'node:fs';
@@ -14,7 +14,7 @@ for (const f of readdirSync(src).filter((f) => f.endsWith('.glb')).sort()) {
   const posed = /^(bike|rider)_/.test(f);
   if (posed) {
     await doc.transform(dedup(), prune({ keepLeaves: true, keepExtras: true, keepAttributes: true /* leaf UVs: the texture is applied at runtime */ }), weld(), reorder({ encoder: MeshoptEncoder, target: 'size' }), quantize({ pattern: /^(NORMAL|TEXCOORD|COLOR)/, quantizeNormal: 10, quantizeColor: 8 }));
-    doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
+    doc.createExtension(KHRMeshQuantization).setRequired(true); doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
   } else await doc.transform(dedup(), prune({ keepLeaves: true, keepExtras: true, keepAttributes: true }), weld(), meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: f.startsWith('bridge') ? 16 : 14, quantizeNormal: 10, quantizeColor: 8, quantizeTexcoord: 12 }));
   await io.write(`${dst}/${f}`, doc);
   const s0 = statSync(`${src}/${f}`).size, s1 = statSync(`${dst}/${f}`).size; a += s0; b += s1;

@@ -1,7 +1,7 @@
 # lon, lat, kind, en, jp, note. Positions from OSM / Overture places.
 LANDMARKS = [
  (133.1937,34.4034,"ferry","Onomichi Station Pier","尾道駅前桟橋","Little ferries have shuttled across this narrow channel for generations. The crossing takes about five minutes."),
- (133.19876,34.41085,"temple","Senkō-ji","千光寺","Onomichi's hillside temple, looking down over the channel you just crossed."),
+ (133.19876,34.41085,"temple","Senkō-ji","千光寺","Onomichi's hillside temple, looking down over the narrow channel to Mukaishima."),
  (133.1745,34.3765,"view","Mukaishima West Coast","向島西海岸","The first open view of the Inland Sea, with Iwashi Island just offshore."),
  (133.18016,34.35715,"bridge","Innoshima Bridge","因島大橋","When it opened in 1983 its 770 m main span was Japan's longest. Bicycles ride inside the truss, beneath the cars."),
  (133.17356,34.3557,"park","Innoshima Bridge Memorial Park","因島大橋記念公園","A grassy rest stop looking back at the bridge."),

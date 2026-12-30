@@ -4,11 +4,11 @@ import { LC, type Earthworks } from '../core/geo';
 import { hash2, mulberry, vnoise } from '../core/math';
 import { shared, patch } from './shared';
 import { Batch, type Assets } from './assets';
-const KINDS = ['broadleaf', 'pine', 'cedar', 'citrus', 'cherry', 'bamboo', 'palm', 'bush'] as const; const CELL = 96;
+const KINDS = ['broadleaf', 'pine', 'cedar', 'citrus', 'cherry', 'bamboo', 'palm', 'bush'] as const; const CELL = 96, OW = 8704, OH = 12288 /* 4 m squares over the whole map */;
 interface Cell { n: number; d: Float32Array /* x y z scale rot kind tint */ }
 const WIND = /* glsl */ `float wph=uTime*1.7+instanceMatrix[3].x*.13+instanceMatrix[3].z*.17; float wh=position.y*position.y*.0016; transformed.x+=(sin(wph)+.4*sin(wph*2.7+position.z))*wh*uWind.x; transformed.z+=cos(wph*.8)*wh*uWind.y; transformed+=vec3(sin(uTime*4.+position.y*3.+position.x*4.),cos(uTime*3.3+position.x*3.),0.)*.012*uWind.x;`;
 export class Vegetation {
-  readonly group = new THREE.Group(); private cells = new Map<string, Cell>(); private near: Batch[]; private mid: Batch[]; private imp: THREE.Mesh; private impGeo: THREE.InstancedBufferGeometry; private impA: Float32Array; private impB: Float32Array; private grass: Batch; private last = new THREE.Vector3(1e9, 0, 0); private lastG = new THREE.Vector3(1e9, 0, 0); private cap: number; private occ = new Set<number>(); dirty = false;
+  readonly group = new THREE.Group(); private cells = new Map<string, Cell>(); private near: Batch[]; private mid: Batch[]; private imp: THREE.Mesh; private impGeo: THREE.InstancedBufferGeometry; private impA: Float32Array; private impB: Float32Array; private grass: Batch; private last = new THREE.Vector3(1e9, 0, 0); private lastG = new THREE.Vector3(1e9, 0, 0); private cap: number; private occ = new Uint8Array((OW * OH) / 8); dirty = false;
   constructor(A: Assets, foliage: THREE.Texture, impostors: THREE.Texture, sizes: Record<string, number>, private E: Earthworks, private q: { near: number; mid: number; far: number; density: number; grass: number }) {
     foliage.generateMipmaps = true; const leaf = (s: THREE.WebGLProgramParametersWithUniforms) => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec2 uWind;').replace('#include <begin_vertex>', `#include <begin_vertex>\n${WIND}`);
@@ -33,20 +33,24 @@ export class Vegetation {
     const e = 0.006, u0 = 0.75 + e, u1 = 1 - e, v0 = e, v1 = 0.5 - e, gp: number[] = [], gn: number[] = [], gu: number[] = [], gi: number[] = []; for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI, c = Math.cos(a) * 0.5, s = Math.sin(a) * 0.5, b = k * 4; gp.push(-c, -0.05, -s, c, -0.05, s, c, 0.95, s, -c, 0.95, -s); gn.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0); gu.push(u0, v0, u1, v0, u1, v1, u0, v1); gi.push(b, b + 1, b + 2, b, b + 2, b + 3); }
     const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); gg.setAttribute('normal', new THREE.Float32BufferAttribute(gn, 3)); gg.setAttribute('uv', new THREE.Float32BufferAttribute(gu, 2)); gg.setIndex(gi); this.grass = new Batch([{ geo: gg, mat: gm }], q.grass, this.group, { color: true }); void shared;
   }
-  /** Mark ground that trees must keep clear of (buildings, side roads), in 6 m squares. */
-  block(x: number, z: number, r: number) { for (let a = Math.floor((x - r) / 6); a <= Math.floor((x + r) / 6); a++) for (let b = Math.floor((z - r) / 6); b <= Math.floor((z + r) / 6); b++) this.occ.add(a * 65536 + b); }
-  blocked(x: number, z: number) { return this.occ.has(Math.floor(x / 6) * 65536 + Math.floor(z / 6)); }
+  /** Mark a rectangle that plants must keep clear of (a building's footprint, a stretch of side road), in 4 m squares. */
+  block(x: number, z: number, w: number, d: number, rot = 0, pad = 0.6) {
+    const c = Math.cos(rot), s = Math.sin(rot), a = w / 2 + pad, b = d / 2 + pad, na = Math.max(1, Math.ceil(a / 1.5)), nb = Math.max(1, Math.ceil(b / 1.5));
+    for (let i = -na; i <= na; i++) for (let j = -nb; j <= nb; j++) { const u = (a * i) / na, v = (b * j) / nb, k = this.cell(x + u * c + v * s, z - u * s + v * c); if (k >= 0) this.occ[k >> 3] |= 1 << (k & 7); }
+  }
+  private cell(x: number, z: number) { const i = Math.floor((x - this.E.terrain.W) / 4), j = Math.floor((z - this.E.terrain.N) / 4); return i < 0 || j < 0 || i >= OW || j >= OH ? -1 : j * OW + i; }
+  blocked(x: number, z: number) { const k = this.cell(x, z); return k >= 0 && (this.occ[k >> 3] & (1 << (k & 7))) !== 0; }
   private make(cx: number, cz: number): Cell {
     const rnd = mulberry((cx * 73856093) ^ (cz * 19349663)), T = this.E.terrain, out: number[] = [], sp = 7.2 / Math.sqrt(this.q.density), m = Math.floor(CELL / sp), near = this.E.touches(cx * CELL, cz * CELL, (cx + 1) * CELL, (cz + 1) * CELL);
     if (T.shore((cx + 0.5) * CELL, (cz + 0.5) * CELL) < -90) return { n: 0, d: new Float32Array(0) };
     for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
-      const x = (cx + (i + rnd()) / m) * CELL, z = (cz + (j + rnd()) / m) * CELL, r = rnd(), r2 = rnd(), r3 = rnd(), c = T.cover(x, z); if (c === LC.water || T.shore(x, z) < 7) continue; let k = -1, sc = 1; const v = vnoise(x / 260, z / 260), h = T.base(x, z);
+      const x = (cx + (i + rnd()) / m) * CELL, z = (cz + (j + rnd()) / m) * CELL, r = rnd(), r2 = rnd(), r3 = rnd(), c = T.cover(x, z); if (c === LC.water || T.shore(x, z) < 7) continue; let k: number, sc = 1; const v = vnoise(x / 260, z / 260), h = T.base(x, z);
       if (c === LC.forest) { if (r > 0.93) continue; k = v > 0.42 && r2 < 0.75 && h < 110 ? 5 : v < -0.38 && r2 < 0.8 ? 2 : r2 < 0.24 ? 1 : r2 > 0.968 ? 4 : r2 > 0.9 ? 7 : 0; sc = 0.72 + r3 * 0.6; }
       else if (c === LC.orchard) { k = 3; if (r > 0.86) continue; sc = 0.85 + r3 * 0.4; }
       else if (c === LC.shrub) { if (r > 0.6) continue; k = r2 < 0.7 ? 7 : 1; sc = 0.7 + r3 * 0.5; }
       else if (c === LC.grass) { if (r > 0.09) continue; k = r2 < 0.4 ? 4 : r2 < 0.7 ? 0 : 7; sc = 0.6 + r3 * 0.4; }
       else if (c === LC.crop) { if (r > 0.05) continue; k = r2 < 0.6 ? 3 : 7; }
-      else if (c === LC.built) { if (r > 0.10) continue; k = r2 < 0.3 ? 4 : r2 < 0.55 ? 1 : r2 < 0.7 ? 6 : r2 < 0.85 ? 7 : 0; sc = 0.45 + r3 * 0.35; }
+      else if (c === LC.built) { if (r > 0.26) continue; k = r2 < 0.16 ? 4 : r2 < 0.36 ? 1 : r2 < 0.42 ? 6 : r2 < 0.80 ? 7 : r2 < 0.90 ? 3 : 0; sc = 0.42 + r3 * 0.33; }
       else if (c === LC.sand) { if (r > 0.10 || h < 1) continue; k = r2 < 0.6 ? 1 : 6; sc = 0.7 + r3 * 0.4; } else continue;
       if (this.blocked(x, z)) continue; if (near) { const R = k === 3 || k === 7 ? 4.4 : 6.2, a = this.E.nearest(x, z, true), b = this.E.nearest(x, z, false); if (a.d2 < (R + (this.E.route.path[Math.max(a.i, 0)] ? 0 : 1.6)) ** 2) continue; if (b.d2 < (this.E.route.flag[Math.max(b.i, 0)] === 100 ? 90 : 750)) continue; }
       const y = near ? this.E.height(x, z) : T.natural(x, z); if (y < 1.0) continue; out.push(x, y, z, sc, r3 * 6.283, k, r);

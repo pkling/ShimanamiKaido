@@ -51,16 +51,18 @@ P = np.array([pos[k][:2] for k in ids]); T = cKDTree(P)
 stops = []
 for n, lon, lat in WAY:
     d, i = T.query(fwd(lon, lat)); stops.append(ids[i]); print(f"{n:32s} snap {d:6.1f} m")
-pts, tags, marks, dist = [], [], [], 0
+# One node chain through every waypoint, then fold away out-and-back spurs (a waypoint that sits just off the
+# through road would otherwise make the rider turn round on the spot).
+chain = [stops[0]]
 for k in range(len(stops) - 1):
-    path = nx.dijkstra_path(G, stops[k], stops[k+1], weight="w"); marks.append(len(pts))
-    leg = 0; nm = {}
-    for u, v in zip(path, path[1:]):
-        d = G[u][v]; xy = d["xy"] if d["a"] == u else d["xy"][::-1]
-        l = sum(math.dist(a, b) for a, b in zip(xy, xy[1:])); leg += l; nm[(d["n"] or d["cls"])[:18]] = nm.get((d["n"] or d["cls"])[:18], 0) + l
-        s = 0 if not pts else 1
-        pts += [tuple(p[:2]) for p in xy[s:]]; tags += [(int(d["br"]), int(d["tn"]), d["n"], d["cls"])] * len(xy[s:])
-    dist += leg
-    print(f"{WAY[k][0]:28s}->{WAY[k+1][0]:28s} {leg/1000:6.2f} km", sorted(((round(v), k) for k, v in nm.items()), reverse=True)[:4])
-print("total", dist)
-json.dump(dict(pts=pts, tags=tags, marks=marks), open(f"{RAW}/route.json", "w"), ensure_ascii=False)
+    for v in nx.dijkstra_path(G, stops[k], stops[k+1], weight="w")[1:]:
+        if len(chain) > 1 and chain[-2] == v: chain.pop()
+        else: chain.append(v)
+pts, tags, dist, nm = [], [], 0, {}
+for u, v in zip(chain, chain[1:]):
+    d = G[u][v]; xy = d["xy"] if d["a"] == u else d["xy"][::-1]
+    l = sum(math.dist(a, b) for a, b in zip(xy, xy[1:])); dist += l; nm[(d["n"] or d["cls"])[:18]] = nm.get((d["n"] or d["cls"])[:18], 0) + l
+    s = 0 if not pts else 1
+    pts += [tuple(p[:2]) for p in xy[s:]]; tags += [(int(d["br"]), int(d["tn"]), d["n"], d["cls"])] * len(xy[s:])
+print("total", round(dist), sorted(((round(v), k) for k, v in nm.items()), reverse=True)[:8])
+json.dump(dict(pts=pts, tags=tags), open(f"{RAW}/route.json", "w"), ensure_ascii=False)

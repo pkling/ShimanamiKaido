@@ -2,7 +2,7 @@ import type { Landmark } from './geo';
 import type { Direction } from './save';
 /** Place names along the route by distance from the Onomichi end (metres). Island changes sit mid-bridge. */
 export const ISLANDS: { from: number; en: string; jp: string }[] = [
-  { from: 0, en: 'Mukaishima', jp: '向島' }, { from: 9860, en: 'Innoshima', jp: '因島' }, { from: 21060, en: 'Ikuchijima', jp: '生口島' }, { from: 36290, en: 'Ōmishima', jp: '大三島' }, { from: 44050, en: 'Hakatajima', jp: '伯方島' }, { from: 49000, en: 'Ōshima', jp: '大島' }, { from: 67000, en: 'Imabari', jp: '今治' },
+  { from: 0, en: 'Mukaishima', jp: '向島' }, { from: 9884, en: 'Innoshima', jp: '因島' }, { from: 21048, en: 'Ikuchijima', jp: '生口島' }, { from: 36238, en: 'Ōmishima', jp: '大三島' }, { from: 43948, en: 'Hakatajima', jp: '伯方島' }, { from: 48968, en: 'Ōshima', jp: '大島' }, { from: 66682, en: 'Imabari', jp: '今治' },
 ];
 export const islandAt = (s: number) => { let r = ISLANDS[0]; for (const i of ISLANDS) if (s >= i.from) r = i; return r; };
 export const progress = (s: number, length: number, d: Direction) => (d === 'south' ? s : length - s) / length;

@@ -1,5 +1,5 @@
 """Bake route.bin, scenery.bin and world.json from raw layers + terrain.npz."""
-import gzip, json, os
+import gzip, json, math, os
 from scipy import sparse
 from scipy.sparse.linalg import spsolve
 from scipy.ndimage import gaussian_filter1d, map_coordinates
@@ -60,10 +60,21 @@ STEP = 4.0
 R = json.load(open(f"{RAW}/route.json")); pts = np.array(R["pts"])
 import re
 ramp = [int(bool(re.search('しまなみ海道サイクリング|自転車道', t[2]))) for t in R["tags"]]
-q, s, (br, tn, ramp) = resample(pts, 2.0, [[t[0] for t in R["tags"]], [t[1] for t in R["tags"]], ramp])
-# drop tiny spurs, then round the corners like a rider would
-q = np.c_[gaussian_filter1d(q[:, 0], 2.5), gaussian_filter1d(q[:, 1], 2.5)]
-q, s, (br, tn, ramp) = resample(q, STEP, [br, tn, ramp])
+def ride(line, ds=.5, look=7.0, rmin=5.5):
+    """Follow a polyline the way a bicycle would (pure pursuit with a minimum turning radius). Straights are
+    kept exactly; junction corners and ramp hairpins become curves. Returns points and the source index of each."""
+    n = len(line); k = int(look / ds); p = line[0].copy(); d = line[min(k, n - 1)] - p; a = math.atan2(d[1], d[0]); i = 0; out = [p.copy()]; src = [0]
+    while i < n - 2 and len(out) < 2 * n:
+        w = line[i:i + int(6 / ds)]; i += int(np.argmin(((w - p) ** 2).sum(1))); t = line[min(i + k, n - 1)] - p; D = math.hypot(*t)
+        if D < ds: break
+        c = 2 * math.sin(max(-math.pi / 2, min(math.pi / 2, (math.atan2(t[1], t[0]) - a + math.pi) % (2 * math.pi) - math.pi))) / D
+        a += ds * max(-1 / rmin, min(1 / rmin, c)); p = p + ds * np.array([math.cos(a), math.sin(a)]); out.append(p); src.append(i)
+    return np.array(out), np.array(src)
+q, s, (br, tn, ramp) = resample(pts, .5, [[t[0] for t in R["tags"]], [t[1] for t in R["tags"]], ramp]); raw_len = s[-1]
+e, src = ride(q); br, tn, ramp = br[src], tn[src], ramp[src]
+off = cKDTree(q).query(e)[0]; q, s, (br, tn, ramp) = resample(e, STEP, [br, tn, ramp])
+u = np.diff(q, axis=0); u /= np.hypot(*u.T)[:, None]; turn = np.degrees(np.arccos(np.clip((u[1:] * u[:-1]).sum(1), -1, 1)))
+print(f"traced {raw_len:.0f} m as {s[-1]:.0f} m; off the mapped line by {off.mean():.2f} m on average, {off.max():.1f} m at most; sharpest 4 m step {turn.max():.0f} deg")
 P, z, bid, fixed = profile(q, br > 0, STEP, lambda b: b["off"], .065, 3e5, ramp > 0)
 P = np.c_[gaussian_filter1d(P[:, 0], 1.0), gaussian_filter1d(P[:, 1], 1.0)]
 L = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]

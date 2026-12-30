@@ -56,6 +56,7 @@ export class UI {
   photo(on: boolean) { if (!on) { this.riding(); return; } this.show(h('div', { class: 'photo', 'data-testid': 'photo' }, h('button', { type: 'button', class: 'btn', 'data-focus': true, click: () => this.a.snap() }, 'Save picture'), h('button', { type: 'button', class: 'plain', click: () => this.a.photo(false) }, 'Back to the ride'))); }
   arrived(r: Ride) { const im = r.dir === 'south'; this.show(h('div', { class: 'title', 'data-testid': 'arrived' }, h('div', { class: 'shade' }), h('h1', { style: 'position:relative' }, 'おつかれさま', h('span', {}, `${im ? 'Imabari' : 'Onomichi'}. You rode ${fmtDist(r.odo, this.u)} in ${fmtDuration(r.seconds)}, over every bridge between.`)), h('nav', { class: 'menu', style: 'position:relative' }, h('button', { type: 'button', class: 'go', 'data-focus': true, click: () => this.a.garage() }, 'Ride back the other way'), h('button', { type: 'button', click: () => this.stamps(() => this.arrived(r)) }, 'Stamp book'), h('button', { type: 'button', click: () => this.a.title() }, 'Finish')))); }
   card(l: Landmark) { this.cardEl.replaceChildren(h('div', { class: 'jp' }, l.jp), h('b', {}, l.en), h('p', {}, l.note)); this.cardEl.classList.add('on'); this.cardT = 9; }
+  get cardShowing() { return this.cardT > 0; }
   toast(t: string, s = 3) { this.toastEl.textContent = t; this.toastEl.classList.add('on'); this.toastT = s; }
   toggleHud(on: boolean) { this.hudEl.classList.toggle('off', !on); }
   private set(k: string, v: string) { if (this.last[k] !== v) { this.last[k] = v; this.hud[k].textContent = v; } }

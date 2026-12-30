@@ -46,10 +46,10 @@ varying vec3 vW; varying vec3 vN; uniform sampler2D uCover; uniform vec4 uBounds
   }
   readonly canopyU = { value: 900 };
   private build(x0: number, z0: number, size: number) {
-    const R = N + 3, st = size / N, near = this.E.touches(x0, z0, x0 + size, z0 + size) && st < 26, h = new Float32Array((R + 2) * (R + 2)); let hi = -99, land = -999;
+    const R = N + 3, st = size / N, near = this.E.touches(x0, z0, x0 + size, z0 + size) && st < 26, h = new Float32Array((R + 2) * (R + 2)); let hi = -99;
     const c = this.T.shore(x0 + size / 2, z0 + size / 2); if (c < -(size * 0.71 + 40) && c > -9000 && size < 1200) return null; // open water
     for (let j = 0; j < R + 2; j++) for (let i = 0; i < R + 2; i++) { const v = this.E.height(x0 + (i - 2) * st, z0 + (j - 2) * st, near); h[j * (R + 2) + i] = v; if (v > hi) hi = v; }
-    land = hi; if (land < -2.5) return null;
+    if (hi < -2.5) return null;
     const p = new Float32Array(R * R * 3), n = new Float32Array(R * R * 3); const skirt = Math.max(1.5, st * 0.9);
     for (let j = 0; j < R; j++) for (let i = 0; i < R; i++) {
       const k = (j * R + i) * 3, q = (j + 1) * (R + 2) + i + 1, edge = i === 0 || j === 0 || i === R - 1 || j === R - 1; const ci = Math.min(Math.max(i, 1), R - 2), cj = Math.min(Math.max(j, 1), R - 2), cq = (cj + 1) * (R + 2) + ci + 1;
@@ -60,7 +60,7 @@ varying vec3 vW; varying vec3 vN; uniform sampler2D uCover; uniform vec4 uBounds
   }
   /** Refine around the camera. `budget` limits new chunks per call. */
   update(cam: THREE.Vector3, budget = 3) {
-    this.frame++; const want: { k: string; x: number; z: number; s: number; d: number }[] = [], root = 49152, visible = new Set<string>(); let missing = 0;
+    this.frame++; const want: { k: string; x: number; z: number; s: number; d: number }[] = [], root = 49152, visible = new Set<string>();
     const visit = (x: number, z: number, s: number, lvl: number): void => {
       const dx = Math.max(x - cam.x, 0, cam.x - x - s), dz = Math.max(z - cam.z, 0, cam.z - z - s), d = Math.hypot(dx, dz, cam.y * 0.5);
       if (s > 96 && d < s * this.detail) {
@@ -70,7 +70,7 @@ varying vec3 vW; varying vec3 vN; uniform sampler2D uCover; uniform vec4 uBounds
       }
       const k = `${s}:${x}:${z}`; if (!this.chunks.has(k)) want.push({ k, x, z, s, d: -99 }); visible.add(k);
     };
-    visit(-24576, -24576, root, 0); want.sort((a, b) => a.d - b.d); missing = want.length;
+    visit(-24576, -24576, root, 0); want.sort((a, b) => a.d - b.d); const missing = want.length;
     for (const w of want.slice(0, budget)) if (!this.chunks.has(w.k)) this.chunks.set(w.k, { mesh: this.build(w.x, w.z, w.s), used: this.frame });
     for (const [k, c] of this.chunks) { const v = visible.has(k); if (c.mesh) c.mesh.visible = v; if (v) c.used = this.frame; else if (this.frame - c.used > 900 && +k.split(':')[0] < 6000) { if (c.mesh) { this.group.remove(c.mesh); c.mesh.geometry.dispose(); } this.chunks.delete(k); } }
     this.pending = missing; return missing;

@@ -66,6 +66,8 @@ export class UI {
   photo(on: boolean) { if (!on) { this.riding(); return; } this.show(h('div', { class: 'photo', 'data-testid': 'photo' }, h('button', { type: 'button', class: 'btn', 'data-focus': true, click: () => this.a.snap() }, T().photo.save), h('button', { type: 'button', class: 'plain', click: () => this.a.photo(false) }, T().photo.back))); }
   arrived(r: Ride) { this.show(h('div', { class: 'title', 'data-testid': 'arrived' }, h('div', { class: 'shade' }), h('h1', { style: 'position:relative' }, 'おつかれさま', h('span', {}, T().arrived.line(r.dir, fmtDist(r.odo, this.u), fmtDuration(r.seconds)))), h('nav', { class: 'menu', style: 'position:relative' }, h('button', { type: 'button', class: 'go', 'data-focus': true, click: () => this.a.garage() }, T().arrived.again), h('button', { type: 'button', click: () => this.stamps(() => this.arrived(r)) }, T().home.stamps), h('button', { type: 'button', click: () => this.a.title() }, T().arrived.finish)))); }
   card(l: Landmark) { this.cardEl.replaceChildren(h('div', { class: 'jp', lang: 'ja' }, l.jp), h('b', { lang: 'en' }, l.en), h('p', {}, placeNote(l))); this.cardEl.classList.add('on'); this.cardT = 9; }
+  /** A ride that begins somewhere else does not bring the last place's card along. */
+  clearCard() { this.cardEl.classList.remove('on'); this.cardT = 0; }
   get cardShowing() { return this.cardT > 0; }
   toast(t: string, s = 3) { this.toastEl.textContent = t; this.toastEl.classList.add('on'); this.toastT = s; }
   toggleHud(on: boolean) { this.hudEl.classList.toggle('off', !on); }

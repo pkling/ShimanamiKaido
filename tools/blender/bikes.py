@@ -1,5 +1,6 @@
 """Four bicycles. Nodes: body, steer (pivot on the steering axis) > wheelF, wheelR, crank > pedalL/pedalR.
-Empties: hip, gripL, gripR, bb. Origin: on the ground, mid wheelbase."""
+Empties: hip, gripL, gripR, bb. Origin: on the ground, mid wheelbase.
+R is the rolling radius: axle height, and the outside of the tyre. Nothing on a wheel may reach further, or it sinks into the road."""
 from lib import *
 S = math.sin; C = math.cos
 BIKES = dict(
@@ -101,7 +102,7 @@ def build(name, p):
             o = Vector((0, C(a), S(a))); rs.append([Vector(c) + o * (r0 + h) + Vector((xx, 0, 0)) for xx, h in ((-w, -.014), (-w * .6, .002), (0, .007), (w * .6, .002), (w, -.014))])
         B_.loft(rs, m, smooth=True, closed=False, caps=False)
     if k in ("mamachari", "ebike"):
-        fender(fr, rear, 50, 205, .028 if k == "mamachari" else .033, alu if k == "mamachari" else blk, R + tw + .012)
+        fender(fr, rear, 50, 205, .028 if k == "mamachari" else .033, alu if k == "mamachari" else blk, R + .018)
         zt = rear.z + R + tw + .06                              # rear rack
         for s in (-1, 1): fr.tube([(s * .055, rear.y + .13, zt), (s * .06, rear.y - .2, zt), (s * .03, rear.y - .24, zt)], .006, chrome if k == "mamachari" else blk, n=6); fr.tube([(s * .07, rear.y, rear.z), (s * .06, rear.y - .09, zt)], .005, chrome if k == "mamachari" else blk, n=6)
         for y in (.1, .02, -.06, -.14): fr.tube([(-.058, rear.y + y, zt), (.058, rear.y + y, zt)], .0045, chrome if k == "mamachari" else blk, n=6)
@@ -111,9 +112,9 @@ def build(name, p):
             for s in (-1, 1):                                    # dress guard: cords from mudguard to axle
                 for a in np.linspace(math.radians(62), math.radians(150), 13): o = Vector((0, C(a), S(a))); fr.tube([rear + Vector((s * .046, 0, 0)) + o * .05, rear + Vector((s * .031, 0, 0)) + o * (R + .008)], .0011, black, n=3, caps=False)
             fr.tube(curve([(-.075, rear.y - .01, rear.z - .01), (-.095, rear.y - .10, rear.z - .045), (-.105, rear.y - .30, rear.z - .085), (-.075, rear.y - .335, rear.z - .09), (.075, rear.y - .335, rear.z - .09), (.105, rear.y - .30, rear.z - .085), (.095, rear.y - .10, rear.z - .045), (.075, rear.y - .01, rear.z - .01)], 4), .0095, chrome, n=8)    # double-leg stand, folded up behind
-            a = math.radians(38); o = rear + Vector((0, C(a), S(a))) * (R - .005); u = Vector((0, C(a), S(a)))            # ring lock on the seat stays
+            a = math.radians(38); o = rear + Vector((0, C(a), S(a))) * (R - tw); u = Vector((0, C(a), S(a)))            # ring lock on the seat stays
             fr.tube([o + Vector((C(t) * .046, 0, 0)) + u * (S(t) * .05) for t in np.linspace(-.5, math.pi + .5, 14)], .009, blk, n=8); fr.box(o + Vector((.05, 0, 0)), (.022, .03, .06), blk, rx=a - math.pi / 2)
-            a = math.radians(205); o = rear + Vector((0, C(a), S(a))) * (R + tw + .012); fr.box(o + Vector((0, .002, -.045)), (.056, .004, .10), black, rx=-.12)
+            a = math.radians(205); o = rear + Vector((0, C(a), S(a))) * (R + .018); fr.box(o + Vector((0, .002, -.045)), (.056, .004, .10), black, rx=-.12)
         fr.tube([(-.05, bb.y - .06, bb.z), (-.13, bb.y - .2, .02)], .008, blk, n=6) if k == "ebike" else None
     else:
         fr.lathe([(0, -.006), (.022, -.004), (.022, .006), (0, .008)], red, at=clamp + sd * .05 + Vector((0, -.03, 0)), axis="Y", n=12)
@@ -150,7 +151,7 @@ def build(name, p):
         cable = [c_, c_ + Vector((-s * .08, .09, .0)), lo(ht) + Vector((s * .02, .07, .02)), lo(hb) + Vector((s * .012, .03, 0))]; sg.tube(cable, .0024, black, n=5)
     bell = hp[-3] if k != "mamachari" else hp[-3]; sg.ball(bell + Vector((-.03, 0, .022)), .017, chrome, 6, (1, 1, .75))
     if k in ("mamachari", "ebike"):
-        fender(sg, lo(front), 20, 165, .028 if k == "mamachari" else .033, alu if k == "mamachari" else blk, R + tw + .012)
+        fender(sg, lo(front), 20, 165, .028 if k == "mamachari" else .033, alu if k == "mamachari" else blk, R + .018)
     lc = lo(ht) + Vector((0, .055, -.05 if k != "mamachari" else -.13)); 
     if k == "mamachari": lc = lo(front) + Vector((.062, .035, R * .62))
     sg.lathe([(0, -.03), (.018, -.028), (.026, .0), (.028, .02), (.024, .022)], blk, at=lc, axis="Y", n=14); sg.lathe([(.0235, .022), (.0, .024)], lampm, at=lc, axis="Y", n=14)
@@ -181,9 +182,10 @@ def build(name, p):
     steer["axis"] = [hd.x, hd.z, -hd.y]
     # ---- wheels
     def wheel(nm, disc, cog):
-        w = B(); r0 = R - tw; w.lathe([(r0 - .006 + math.cos(a) * 0 + tw + math.cos(a) * tw, math.sin(a) * tw * 1.02) for a in np.linspace(-math.pi * .82, math.pi * .82, 11)], black, axis="X", n=48)
+        tread = .003 if k == "kids" else 0; rc = R - tread - tw; r0 = rc - tw + .006                      # rc: middle of the tyre, r0: rim
+        w = B(); w.lathe([(rc + math.cos(a) * tw, math.sin(a) * tw * 1.02) for a in np.linspace(-math.pi * .82, math.pi * .82, 11)], black, axis="X", n=48)
         if k == "kids":
-            for i in range(44): a = i / 44 * math.tau; w.box((((i % 3) - 1) * tw * .6, C(a) * (R - .003), S(a) * (R - .003)), (tw * .55, .016, .012), black, rx=a - math.pi / 2)
+            for i in range(44): a = i / 44 * math.tau; j = (i % 3) - 1; h = R - .0062 - abs(j) * .005; w.box((j * tw * .6, C(a) * h, S(a) * h), (tw * .55, .016, .012), black, rx=a - math.pi / 2)    # knobs: their outer corners touch R
         rim = alu if k in ("mamachari", "cross") else blk; w.lathe([(r0 - .004, -tw * .7), (r0 + .002, -tw * .75), (r0 - .012, -.011), (r0 - .026, 0), (r0 - .012, .011), (r0 + .002, tw * .75), (r0 - .004, tw * .7)], rim, axis="X", n=48)
         w.lathe([(.0, -.05), (.012, -.05), (.012, -.034), (.025, -.032), (.025, -.028), (.015, -.024), (.015, .024), (.025, .028), (.025, .032), (.012, .034), (.012, .05), (0, .05)], alu, axis="X", n=14)
         for i in range(p["spokes"]):

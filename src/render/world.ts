@@ -3,6 +3,7 @@ import { decodeScenery, Earthworks, gunzip, Route, Terrain, type WorldInfo } fro
 import type { Preset } from '../core/quality';
 import { Assets } from './assets';
 import { Buildings } from './buildings';
+import { CloseShadow } from './close-shadow';
 import { Post } from './post';
 import { Road } from './road';
 import { Scenery } from './scenery';
@@ -13,8 +14,10 @@ import { Vegetation } from './vegetation';
 import { Water } from './water';
 
 export class World {
-  readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(55, 1, 0.12, 70000); route!: Route; info!: WorldInfo; terrain!: Terrain; earth!: Earthworks; sky!: Sky; road!: Road; private ground!: TerrainMesh; private water!: Water; private veg!: Vegetation; private town!: Buildings; private things!: Scenery; readonly post: Post; time = 0; scale = 1;
-  constructor(readonly r: THREE.WebGLRenderer, readonly assets: Assets, readonly q: Preset) { installChunks(); this.post = new Post(r, q.msaa, q.bloom); this.scene.fog = new THREE.Fog(0xffffff, 1, 2); r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; }
+  readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(55, 1, 0.12, 70000); route!: Route; info!: WorldInfo; terrain!: Terrain; earth!: Earthworks; sky!: Sky; road!: Road; private ground!: TerrainMesh; private water!: Water; private veg!: Vegetation; private town!: Buildings; private things!: Scenery; readonly post: Post; private close: CloseShadow; private rider: THREE.Object3D | null = null; time = 0; scale = 1;
+  constructor(readonly r: THREE.WebGLRenderer, readonly assets: Assets, readonly q: Preset) { installChunks(); this.post = new Post(r, q.msaa, q.bloom); this.scene.fog = new THREE.Fog(0xffffff, 1, 2); r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; this.close = new CloseShadow(r, Math.min(1024, q.shadow)); }
+  /** Put the player's rider in the world, in place of any other. Its shadow comes from its own map, not the sun's coarse one. */
+  setRider(o: THREE.Object3D | null) { if (this.rider) this.scene.remove(this.rider); this.rider = o; if (o) { o.traverse((m) => { m.castShadow = false; }); this.scene.add(o); } }
   async load() {
     const A = this.assets, [wi, sizes] = await Promise.all([A.bytes('data/world.json'), A.bytes('textures/impostors.json')]).then((b) => b.map((x) => JSON.parse(new TextDecoder().decode(x)))); this.info = wi as WorldInfo;
     const [tb, rb, sb, foliage, imp] = await Promise.all([A.bytes('data/terrain.bin').then(gunzip), A.bytes('data/route.bin').then(gunzip), A.bytes('data/scenery.bin').then(gunzip), A.texture('textures/foliage.png'), A.texture('textures/impostors.png', false), ...['trees', 'houses', 'landmarks', 'boats', 'street', 'rider_cross', 'rider_ebike', 'rider_mamachari', 'rider_kids', 'bike_cross', 'bike_ebike', 'bike_mamachari', 'bike_kids', ...this.info.bridges.map((b) => `bridge_${b.id}`)].map((m) => A.load(m))]);
@@ -33,6 +36,6 @@ export class World {
     // stable shadow frustum: follow the rider, snapped to texels
     const L = this.sky.sun, d = this.sky.sunDirForLight, R = this.q.shadowR, tx = (2 * R) / this.q.shadow; this.camera.getWorldDirection(this.f); const c = focus.clone().addScaledVector(this.f.setY(0).normalize(), R * 0.42); const up = Math.abs(d.y) > 0.98 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), x = new THREE.Vector3().crossVectors(up, d).normalize(), y = new THREE.Vector3().crossVectors(d, x); const u = Math.round(c.dot(x) / tx) * tx, v = Math.round(c.dot(y) / tx) * tx, w = c.dot(d); c.copy(x).multiplyScalar(u).addScaledVector(y, v).addScaledVector(d, w); L.target.position.copy(c); L.position.copy(c).addScaledVector(d, 450); L.target.updateMatrixWorld(); this.post.exposure = this.sky.exposure;
   }
-  render() { this.r.info.reset(); const c = this.camera, sd = shared.uSunDir.value, h = this.terrain.base(c.position.x + sd.x * 900, c.position.z + sd.z * 900), vis = c.position.y + sd.y * 900 > h ? 1 : 0; this.post.render(this.scene, c, vis * THREE.MathUtils.smoothstep(sd.y, -0.02, 0.05)); }
+  render() { this.r.info.reset(); this.close.render(this.rider, this.sky.sunDirForLight, this.camera.position); const c = this.camera, sd = shared.uSunDir.value, h = this.terrain.base(c.position.x + sd.x * 900, c.position.z + sd.z * 900), vis = c.position.y + sd.y * 900 > h ? 1 : 0; this.post.render(this.scene, c, vis * THREE.MathUtils.smoothstep(sd.y, -0.02, 0.05)); }
   get stats() { return { calls: this.r.info.render.calls, tris: this.r.info.render.triangles, chunks: this.ground.pending, ...this.veg.stats }; }
 }

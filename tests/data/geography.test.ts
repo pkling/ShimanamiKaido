@@ -3,6 +3,7 @@ import { BIKE_IDS, BIKES } from '../../src/core/bikes';
 import { Earthworks } from '../../src/core/geo';
 import { islandAt, ISLANDS } from '../../src/core/journey';
 import { cruisePedal, newRide, stepRide } from '../../src/core/physics';
+import { SIDE_HALF } from '../../src/render/road';
 import { info, project, route as R, scenery, terrain } from '../helpers';
 const bridge = (id: string) => info.bridges.find((b) => b.id === id)!;
 describe('route', () => {
@@ -31,6 +32,12 @@ describe('landmarks and land', () => {
   // Summit heights as published by the Geospatial Information Authority of Japan, rounded; GLO-30 clips peaks a little.
   it.each([['Kirōsan', 133.0335, 34.12, 308], ['Shirataki', 133.158, 34.3446, 227]])('%s has its height', (_n, lon, lat, h) => { const T = terrain(), p = project(lon, lat); let m = 0; for (let a = -500; a <= 500; a += 25) for (let b = -500; b <= 500; b += 25) m = Math.max(m, T.base(p.x + a, p.z + b)); expect(m).toBeGreaterThan(h - 40); expect(m).toBeLessThan(h + 25); });
   it('sea stays at sea level, off Kurushima and off Setoda', () => { const T = terrain(); for (const [x, z] of [[-10000, 11300], [-3900, -5600]]) { expect(T.shore(x, z)).toBeLessThan(-60); expect(T.natural(x, z)).toBeLessThan(0); } });
+  it('side roads pass under the cycle path, not over its wheels', () => {
+    const E = new Earthworks(R, terrain()), l = scenery().roads, [X, , Z] = l.xyz, at = new Map<string, number[]>(), bad: string[] = []; let met = 0; for (let s = 2; s < R.length - 2; s += 0.5) { if (R.flag[R.index(s)]) continue; const p = R.at(s), k = `${Math.floor(p.x / 4)}:${Math.floor(p.z / 4)}`; at.set(k, [...(at.get(k) ?? []), s]); }
+    for (let i = 0; i < l.count; i++) for (let j = l.start[i]; j < l.start[i + 1] - 1; j++) { const dx = X[j + 1] - X[j], dz = Z[j + 1] - Z[j], n = Math.ceil(Math.hypot(dx, dz)); for (let q = 0; q <= n; q++) for (const f of [-1, -0.5, 0, 0.5, 1]) { const o = f * (SIDE_HALF[l.cls[i]] ?? 2); const x = X[j] + (dx * q) / (n || 1) - (dz / (n || 1)) * o, z = Z[j] + (dz * q) / (n || 1) + (dx / (n || 1)) * o, a = Math.floor(x / 4), b = Math.floor(z / 4); let y: number | null = null;
+      for (let u = a - 1; u <= a + 1; u++) for (let v = b - 1; v <= b + 1; v++) for (const s of at.get(`${u}:${v}`) ?? []) { const p = R.at(s), ex = x - p.x, ez = z - p.z; if (Math.abs(ex * p.tx + ez * p.tz) > 0.25) continue; const lat = ex * -p.tz + ez * p.tx; if (Math.abs(lat) > R.widthAt(s) / 2 - 0.5) continue; met++; const up = (y ??= E.paving(x, z)) - (p.h + 0.015 - lat * lat * 0.0035); if (up > 0.005) bad.push(`s=${s} ${up.toFixed(3)}`); } } }
+    expect(met).toBeGreaterThan(300); expect(bad).toEqual([]);
+  });
   it('ground meets the road with no steps under the tyres', () => { const E = new Earthworks(R, terrain()), near = (i: number) => { for (let k = -5; k <= 5; k++) if (R.flag[i + k]) return true; return false; }; for (let i = 0; i < R.n; i++) if (!R.flag[i]) { const d = R.h[i] - E.height(R.x[i], R.z[i]); expect(d, `s=${i * R.step}`).toBeGreaterThan(-0.05); expect(d, `s=${i * R.step}`).toBeLessThan(near(i) ? 1.6 : 0.3); } /* under a bridge end the ground is cut 1.2 m to clear the deck */ });
   it('keeps the towns and roads', () => { const s = scenery(); expect(s.n).toBeGreaterThan(50000); expect(s.roads.count).toBeGreaterThan(8000); expect(s.sea.count).toBeGreaterThan(100); for (let i = 0; i < s.n; i += 97) expect(Number.isFinite(s.bx[i] + s.bz[i])).toBe(true); });
 });

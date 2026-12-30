@@ -101,10 +101,13 @@ export class Earthworks {
     }
     return { d2: bd, i: bi, h: bi < 0 ? 0 : lerp(R.h[bi], R.h[bi + 1], bt) };
   }
-  height(x: number, z: number, near = true) {
+  /** Surface of a side road: a little above the ground, but just under the cycle path where the two meet, so that wheels stay in sight. */
+  paving(x: number, z: number) { return this.height(x, z, true, 0.2) + 0.16; }
+  /** `under`: how far below the route the ground beside it is levelled. */
+  height(x: number, z: number, near = true, under = 0.12) {
     let h = this.terrain.natural(x, z); if (!near) return h;
     const g = this.nearest(x, z, true);
-    if (g.d2 < 2304) { const d = Math.sqrt(g.d2), half = this.route.path[g.i] ? 2.6 : 4.4, dh = Math.abs(h - g.h), w = clamp(3 + dh * 1.7, 5, 40); h = lerp(g.h - 0.12, h, smoothstep(half, half + w, d)); }
+    if (g.d2 < 2304) { const d = Math.sqrt(g.d2), half = this.route.path[g.i] ? 2.6 : 4.4, dh = Math.abs(h - g.h), w = clamp(3 + dh * 1.7, 5, 40); h = lerp(g.h - under, h, smoothstep(half, half + w, d)); }
     const v = this.nearest(x, z, false);
     if (v.d2 < 400) h = Math.min(h, v.h - 1.2 + Math.max(0, Math.sqrt(v.d2) - 7) * 0.9);
     return h;

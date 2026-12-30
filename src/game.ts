@@ -19,6 +19,8 @@ type Mode = 'boot' | 'title' | 'garage' | 'ride' | 'pause' | 'photo' | 'arrived'
 const FLOW = 6; // game hours pass six times faster than real ones
 interface Pal extends Traveller { rider: Rider; want: number; st: RideState; waved: boolean }
 
+/** Where the bicycles are shown: by the shore of Ōmishima, with the sea and islands behind them. */
+const SHOWN_AT = 40950;
 export class Game {
   mode: Mode = 'boot'; ui!: UI; store!: SaveStore; world!: World; private assets = new Assets(); private sound = new Sound(); private rider: Rider | null = null; private cur: Ride | null = null; private st = newRide(); auto = true; private keys = new Set<string>(); private look = { x: 0, y: 0, idle: 9, down: false, steer: 0, id: -1, sx: 0 }; private camP = new THREE.Vector3(); private camT = new THREE.Vector3(); private snapCam = true; private hour = 16.6; private saveT = 0; private photo = { yaw: 0.6, pitch: 0.12, r: 4.2, fov: 40 }; private title = { s: 36644, t: 0 }; private garageYaw = 0; private avg = 16; private slowT = 0; private pals: Pal[] = []; private bike: BikeId = 'cross'; private raf = 0; private busy = false; frames = 0; /** Tests of behaviour draw one frame in so many: the ride goes on, but software rendering is slow. */ private paint = 1; private hudOn = true; readonly params = new URLSearchParams(location.search);
   constructor(private canvas: HTMLCanvasElement) {}
@@ -44,7 +46,7 @@ export class Game {
   private async at(s: number, hour: number, cam: THREE.Vector3) { this.busy = true; this.ui.loading(0.66, T().load.hills); await new Promise((f) => setTimeout(f, 30)); this.world.camera.position.copy(cam); await this.world.warm(s, cam, hour, (f) => this.ui.loading(0.66 + f * 0.32)); this.busy = false; this.snapCam = true; }
   async toTitle(first = false) { this.persist(); this.mode = 'title'; this.dropRider(); this.clearPals(); if (!first || !this.params.has('hour')) this.hour = 16.9; this.title.t = 0; this.world.sky.setWeather('clear'); this.titleCam(0); await this.at(this.title.s, this.hour, this.world.camera.position.clone()); if (this.mode !== 'title') return; this.frame(0); this.ui.title(); this.ui.loaded(); }
   private titleCam(dt: number) { this.title.t += dt * (this.store.data.settings.reducedMotion ? 0 : 1); const p = this.world.route.at(this.title.s), t = this.title.t * 0.012, c = this.world.camera; c.fov = 42; c.position.set(p.x + 620 - t * 60, 58 + Math.sin(t) * 5, p.z + 520 + t * 40); c.up.set(0, 1, 0); c.lookAt(p.x + 420, 74, p.z - 420); c.updateProjectionMatrix(); }
-  async garage() { this.sound.start(); this.mode = 'garage'; this.bike = this.cur?.bike ?? this.store.data.rides.south?.bike ?? this.bike; this.hour = 9.2; const s = 33140, p = this.world.route.at(s); await this.at(s, this.hour, new THREE.Vector3(p.x, p.h + 2, p.z)); this.pick(this.bike); this.ui.garage(this.bike); this.ui.loaded(); }
+  async garage() { this.sound.start(); this.mode = 'garage'; this.bike = this.cur?.bike ?? this.store.data.rides.south?.bike ?? this.bike; this.hour = 9.2; const s = SHOWN_AT, p = this.world.route.at(s); await this.at(s, this.hour, new THREE.Vector3(p.x, p.h + 2, p.z)); this.pick(this.bike); this.ui.garage(this.bike); this.ui.loaded(); }
   private dropRider() { this.world?.setRider(null); this.rider = null; }
   private pick(b: BikeId) { this.bike = b; this.dropRider(); this.rider = new Rider(this.assets, b); this.world.setRider(this.rider.root); }
   async start(o: { dir: Ride['dir']; bike: BikeId; s: number; hour: number; weather: Ride['weather'] }) { const r = this.store.begin(o.dir, o.bike, clamp(o.s, 2, this.world.route.length - 2), o.hour, o.weather); if (r.s < 1 || r.s > this.world.route.length - 1) r.s = startOf(this.world.route.length, r.dir); await this.resume(r, true); }
@@ -81,7 +83,7 @@ export class Game {
   private place(root: THREE.Object3D, s: number, lat: number, dir: 1 | -1, lean: number, yaw = 0) { const p = this.world.route.at(s), tx = p.tx * dir, tz = p.tz * dir; root.position.set(p.x - tz * lat, p.h + 0.015 - lat * lat * 0.0035, p.z + tx * lat); root.rotation.set(Math.atan(p.grade * dir), Math.atan2(-tx, -tz) - yaw, -lean, 'YXZ'); return { p, tx, tz }; }
   frame(dt: number) {
     this.frames++; const W = this.world, S = this.store.data.settings; let s = this.title.s; const focus = new THREE.Vector3();
-    if (this.mode === 'title') { this.titleCam(dt); focus.copy(W.camera.position); } else if (this.mode === 'garage') { s = 33200; this.garageCam(dt, focus, s); } else if (this.cur) { s = this.ride(dt, focus, this.mode === 'ride'); }
+    if (this.mode === 'title') { this.titleCam(dt); focus.copy(W.camera.position); } else if (this.mode === 'garage') { s = SHOWN_AT; this.garageCam(dt, focus, s); } else if (this.cur) { s = this.ride(dt, focus, this.mode === 'ride'); }
     if (this.mode === 'ride' && S.flow) { const nightK = shared.uNight.value > 0.7 ? 3 : 1; this.hour = (this.hour + (dt * FLOW * nightK) / 3600) % 24; }
     if (this.mode === 'title' || this.mode === 'garage' || this.mode === 'arrived') this.sound.rest(dt, this.mode === 'garage' ? 'garden' : 'shore');
     W.update(this.mode === 'pause' ? 0 : dt, s, focus, this.hour); if (this.frames % this.paint === 0) W.render(); this.adapt(dt);

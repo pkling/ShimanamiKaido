@@ -53,7 +53,11 @@ jobs:
         run: for i in 1 2 3; do timeout 120 npx playwright install --only-shell chromium && exit 0; done; exit 1
       - uses: actions/download-artifact@v8
         with: { name: site, path: dist }
-      - run: npx playwright test --shard=${{ matrix.shard }}/8
+      # The views take longest, so they are dealt out on their own: every machine gets one or two. Between them the two steps run every test.
+      - run: npx playwright test --grep-invert "view:" --shard=${{ matrix.shard }}/8
+      - run: npx playwright test --grep "view:" --shard=${{ matrix.shard }}/8
+        if: '!cancelled()'
+        env: { PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/views }
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: 'views-and-report-${{ matrix.shard }}', path: playwright-report, retention-days: 14, if-no-files-found: ignore }

@@ -53,3 +53,5 @@ Newest at the bottom of each section. Status is *accepted* unless noted.
 - **T4. Published figures are the oracle** for bridge spans, tower heights and opening years; map coordinates are checked
   with a projection written separately from the bake.
 - **T5. Not covered automatically**: real graphics cards, Safari and Firefox, and frame rate on phones. CI renders in software.
+- **T6. The Pages package has its own job and a name per attempt, and the deploy retries once.** The first deploy failed because
+  GitHub's file listing lagged behind the upload, and re-running it failed because two packages then shared a name.

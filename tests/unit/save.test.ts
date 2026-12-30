@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, emptySave, sanitize, SAVE_KEY, SaveStore } from '../../src/core/save';
-const L = 74676, mem = (init?: string) => { const m = new Map<string, string>(); if (init !== undefined) m.set(SAVE_KEY, init); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), m }; };
+import { DEFAULT_SETTINGS, emptySave, sanitize, SAVE_KEY, SAVE_VERSION, SaveStore } from '../../src/core/save';
+const L = 74144, mem = (init?: string) => { const m = new Map<string, string>(); if (init !== undefined) m.set(SAVE_KEY, init); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), m }; };
 describe('picking up where you left off', () => {
   it('a new visitor has nothing to resume', () => { const s = new SaveStore(mem(), L); expect(s.resumable).toBeNull(); expect(s.fresh).toBe(true); });
   it('survives a round trip', () => { const m = mem(), a = new SaveStore(m, L), r = a.begin('north', 'kids', 41234.5, 15.25, 'haze', 1000); r.odo = 900; r.seconds = 321; a.stamp('Tatara Bridge', 5); a.data.settings.units = 'mi'; a.write(); const b = new SaveStore(m, L); expect(b.resumable).toEqual(r); expect(b.data).toEqual(a.data); expect(b.fresh).toBe(false); });
@@ -12,7 +12,7 @@ describe('whatever storage contains, the game starts', () => {
   it.each([['not json', '{oops'], ['null', 'null'], ['array', '[1,2]'], ['string', '"hi"'], ['number', '7'], ['nested junk', '{"version":2,"rides":{"south":[1]},"settings":"no","stamps":null}']])('%s', (_n, raw) => { const s = new SaveStore(mem(raw), L); expect(s.resumable).toBeNull(); expect(s.data.settings).toEqual(DEFAULT_SETTINGS); });
   it('clamps impossible values', () => { const d = sanitize({ version: 2, current: 'south', rides: { south: { bike: 'tank', s: 1e12, hour: -4, odo: Infinity, weather: 'typhoon' } }, settings: { volume: 9, pace: 3, camera: 77, quality: 'cinema' } }, L); expect(d.rides.south).toMatchObject({ bike: 'cross', s: L, hour: 0, odo: 0, weather: 'clear' }); expect(d.settings).toMatchObject({ volume: 1, pace: 1, camera: 3, quality: 'auto' }); });
   it('rejects a ride with no usable position', () => { for (const s of [NaN, null, '12', undefined]) expect(sanitize({ version: 2, current: 'south', rides: { south: { s } } }, L).current).toBeNull(); });
-  it('migrates version 1 saves', () => { const d = sanitize({ version: 1, ride: { dir: 'north', bike: 'mamachari', s: 5000 }, stamps: { a: 1 } }, L); expect(d.version).toBe(2); expect(d.current).toBe('north'); expect(d.rides.north).toMatchObject({ bike: 'mamachari', s: 5000 }); expect(d.stamps.a).toBe(1); });
+  it('migrates version 1 saves', () => { const d = sanitize({ version: 1, ride: { dir: 'north', bike: 'mamachari', s: 5000 }, stamps: { a: 1 } }, L); expect(d.version).toBe(SAVE_VERSION); expect(d.current).toBe('north'); expect(d.rides.north).toMatchObject({ bike: 'mamachari', s: 5000 }); expect(d.stamps.a).toBe(1); });
   it('ignores prototype tricks', () => { sanitize(JSON.parse('{"__proto__":{"polluted":1},"stamps":{"__proto__":{"polluted":1}}}'), L); expect(({} as Record<string, unknown>).polluted).toBeUndefined(); });
 });
 describe('blocked storage', () => {

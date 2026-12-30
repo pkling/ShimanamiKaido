@@ -1,16 +1,17 @@
 /** The route itself: asphalt with the blue line, viaducts, railings, guard rails, distance markers, side roads. */
 import * as THREE from 'three';
 import type { BridgeInfo, Earthworks, Lines, Route, Scenery } from '../core/geo';
-import { motorwayPiers, viaductPiers } from '../core/piers';
+import { viaductPiers } from '../core/piers';
 import { patch } from './shared';
-import { Batch } from './assets';
+import { Batch, type Assets, type Part } from './assets';
 import type { Direction } from '../core/save';
 const CH = 96;
 /** Half width of a side road by map class, m. */
 export const SIDE_HALF = [0, 3.4, 3.1, 2.8, 2.2, 1.9, 1.6, 1.3];
 export class Road {
-  readonly group = new THREE.Group(); private chunks = new Map<number, THREE.Object3D>(); private mat: THREE.MeshStandardMaterial; private side: THREE.MeshStandardMaterial; private conc = new THREE.MeshStandardMaterial({ color: 0xa9a69c, roughness: 0.92 }); private rail: Batch; private railFar: Batch; private guard: Batch; private sideRail: Int8Array; private guardL: Uint8Array; private guardR: Uint8Array; private last = -1e9; private tiles = new Map<string, number[]>(); private tileMesh = new Map<string, THREE.Mesh | null>(); private markers = new Map<number, THREE.Mesh>(); dir: Direction = 'south';
-  constructor(private R: Route, private E: Earthworks, bridges: BridgeInfo[], private S: Scenery) {
+  readonly group = new THREE.Group(); private chunks = new Map<number, THREE.Object3D>(); private mat: THREE.MeshStandardMaterial; readonly side: THREE.MeshStandardMaterial; readonly conc = new THREE.MeshStandardMaterial({ color: 0xa9a69c, roughness: 0.92 }); private rail: Batch; private railFar: Batch; private guard: Batch; private sideRail: Int8Array; private guardL: Uint8Array; private guardR: Uint8Array; private last = -1e9; private tiles = new Map<string, number[]>(); private tileMesh = new Map<string, THREE.Mesh | null>(); private markers = new Map<number, THREE.Mesh>(); dir: Direction = 'south';
+  private piers: Part[][]; private kept = new Set<THREE.BufferGeometry>();
+  constructor(A: Assets, private R: Route, private E: Earthworks, bridges: BridgeInfo[], private S: Scenery) {
     const markings = (main: boolean) => (s: THREE.WebGLProgramParametersWithUniforms) => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aR; varying vec4 vR; varying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vR=aR; vWp=(modelMatrix*vec4(position,1.)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vR; varying vec3 vWp; float gWet; float band(float x,float c,float w){ float d=abs(x-c)-w*.5; float a=max(fwidth(x),1e-4); return 1.-smoothstep(-a*.6,a*.6,d); }`)
@@ -27,31 +28,27 @@ export class Road {
     this.guardL = new Uint8Array(R.n); this.guardR = new Uint8Array(R.n);
     for (let i = 2; i < R.n - 2; i++) { if (R.flag[i]) continue; const p = R.at(i * R.step), w = R.widthAt(i * R.step) / 2; for (const sd of [-1, 1]) { const q = w + 7, x = p.x - p.tz * q * sd, z = p.z + p.tx * q * sd, sh = E.terrain.shore(x, z), dr = p.h - E.terrain.natural(x, z); if (sh < 3 || dr > 2.4) (sd < 0 ? this.guardL : this.guardR)[i] = 1; } }
     for (const g of [this.guardL, this.guardR]) for (let i = 3; i < R.n - 3; i++) if (g[i] && !(g[i - 1] || g[i + 1])) g[i] = 0; // no orphans
-    const steel = new THREE.MeshStandardMaterial({ color: 0xd4dad9, roughness: 0.42, metalness: 0.35 }), white = new THREE.MeshStandardMaterial({ color: 0xe9ebe6, roughness: 0.5, metalness: 0.15 });
-    this.rail = new Batch([{ geo: railing(true), mat: steel }], 420, this.group, { cast: true }); this.railFar = new Batch([{ geo: railing(false), mat: steel }], 900, this.group, {}); this.guard = new Batch([{ geo: guardrail(), mat: white }], 500, this.group, { cast: true });
-    this.index(S.roads); this.group.add(this.motorways(S.motorways));
+    // two-metre modules from tools/blender/street.py
+    this.rail = new Batch(A.parts('street', 'rail'), 560, this.group, { cast: true }); this.railFar = new Batch(A.parts('street', 'rail_far'), 2000, this.group, {}); this.guard = new Batch(A.parts('street', 'guardrail'), 1000, this.group, { cast: true });
+    this.piers = ['pier', 'pier_cap'].map((n) => A.parts('street', n)); for (const p of this.piers.flat()) this.kept.add(p.geo);
+    this.index(S.roads);
   }
   private index(l: Lines) { const [x, , z] = l.xyz; for (let i = 0; i < l.count; i++) { const a = l.start[i], b = l.start[i + 1], m = (a + b) >> 1, k = `${Math.floor(x[m] / 512)}:${Math.floor(z[m] / 512)}`; const t = this.tiles.get(k); if (t) t.push(i); else this.tiles.set(k, [i]); } }
   private buildChunk(c: number) {
-    const R = this.R, s0 = c * CH, s1 = Math.min(R.length, s0 + CH), n = Math.max(2, Math.ceil((s1 - s0) / 3)), g = new THREE.Group(), o = R.at(s0), pos: number[] = [], nor: number[] = [], ar: number[] = [], idx: number[] = [], C = 4, dp: number[] = [], di: number[] = [];     for (let i = 0; i <= n; i++) { const s = s0 + ((s1 - s0) * i) / n, p = R.at(s), w = R.widthAt(s) / 2 + 0.1; for (let j = 0; j <= C; j++) { const x = (j / C - 0.5) * 2 * w; pos.push(p.x - p.tz * x - o.x, p.h + 0.015 - (x * x) * 0.0035 - o.h, p.z + p.tx * x - o.z); const l = Math.hypot(p.grade, 1); nor.push((-p.tx * p.grade) / l, 1 / l, (-p.tz * p.grade) / l); ar.push(x, s, w - 0.1, p.path); if (i < n && j < C) { const a = i * (C + 1) + j; idx.push(a, a + 1, a + C + 1, a + 1, a + C + 2, a + C + 1); } }
+    const R = this.R, s0 = c * CH, s1 = Math.min(R.length, s0 + CH), at = stations(R, s0, s1), n = at.length - 1, g = new THREE.Group(), o = R.at(s0), pos: number[] = [], nor: number[] = [], ar: number[] = [], idx: number[] = [], C = 4, dp: number[] = [], di: number[] = [];     for (let i = 0; i <= n; i++) { const s = at[i], p = R.at(s), w = R.widthAt(s) / 2 + 0.1; for (let j = 0; j <= C; j++) { const x = (j / C - 0.5) * 2 * w; pos.push(p.x - p.tz * x - o.x, p.h + 0.015 - (x * x) * 0.0035 - o.h, p.z + p.tx * x - o.z); const l = Math.hypot(p.grade, 1); nor.push((-p.tx * p.grade) / l, 1 / l, (-p.tz * p.grade) / l); ar.push(x, s, w - 0.1, p.path); if (i < n && j < C) { const a = i * (C + 1) + j; idx.push(a, a + 1, a + C + 1, a + 1, a + C + 2, a + C + 1); } }
       const v = p.flag === 100; for (const [x, y] of [[-w - 0.25, 0], [w + 0.25, 0], [w + 0.25, -0.7], [-w - 0.25, -0.7]]) dp.push(p.x - p.tz * x - o.x, p.h + y - 0.03 - o.h, p.z + p.tx * x - o.z); if (v && i < n) { const a = i * 4; for (let k = 0; k < 4; k++) { const e = (k + 1) % 4; di.push(a + k, a + e, a + 4 + k, a + e, a + 4 + e, a + 4 + k); } } }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('aR', new THREE.Float32BufferAttribute(ar, 4)); geo.setIndex(idx); const m = new THREE.Mesh(geo, this.mat); m.receiveShadow = true; g.add(m);
     if (di.length) { const d = new THREE.BufferGeometry(); d.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3)); d.setIndex(di); const e = d.toNonIndexed(); e.computeVertexNormals(); const q = new THREE.Mesh(e, this.conc); (q.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide; q.castShadow = q.receiveShadow = true; g.add(q);
-      for (const c of viaductPiers(this.E, s0, s1)) { const h = c.y1 - c.y0, b = new THREE.Mesh(PIER, this.conc); b.scale.set(1, h, 1); b.position.set(c.x - o.x, (c.y0 + c.y1) / 2 - o.h, c.z - o.z); b.rotation.y = Math.atan2(c.tx, c.tz); b.castShadow = true; g.add(b); } }
+      for (const c of viaductPiers(this.E, s0, s1)) { for (const [k, y, h] of [[0, (c.y0 + c.y1) / 2, c.y1 - c.y0], [1, c.y1, 1]]) for (const p of this.piers[k]) { const b = new THREE.Mesh(p.geo, p.mat); b.scale.set(1, h, 1); b.position.set(c.x - o.x, y - o.h, c.z - o.z); b.rotation.y = Math.atan2(c.tx, c.tz); b.castShadow = b.receiveShadow = true; g.add(b); } } }
     g.position.set(o.x, o.h, o.z); return g;
-  }
-  private motorways(l: Lines) {
-    const pos: number[] = [], idx: number[] = [], [X, Y, Z] = l.xyz, W = 5.4, tube = (o: number, p: number, n: number) => { for (let u = 0; u < n; u++) { const v = (u + 1) % n; idx.push(o + u, o + v, p + u, o + v, p + v, p + u); } };
-    for (let k = 0; k < l.count; k++) { const a = l.start[k], b = l.start[k + 1]; for (let i = a; i < b; i++) { const p = Math.max(a, i - 1), q = Math.min(b - 1, i + 1), n = Math.hypot(X[q] - X[p], Z[q] - Z[p]) || 1, tx = (X[q] - X[p]) / n, tz = (Z[q] - Z[p]) / n, o = pos.length / 3; for (const [x, y] of [[-W, 0.75], [-W, 0], [W, 0], [W, 0.75], [W, -1.6], [-W, -1.6]]) pos.push(X[i] - tz * x, Y[i] + y, Z[i] + tx * x); if (i > a) tube(o - 6, o, 6); } }
-    for (const c of motorwayPiers(this.E, l)) { const o = pos.length / 3; for (const y of [c.y0, c.y1]) for (const [u, v] of [[-1.3, -1.3], [1.3, -1.3], [1.3, 1.3], [-1.3, 1.3]]) pos.push(c.x + c.tx * u - c.tz * v, y, c.z + c.tz * u + c.tx * v); tube(o, o + 4, 4); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const e = g.toNonIndexed(); e.computeVertexNormals(); const m = new THREE.Mesh(e, new THREE.MeshStandardMaterial({ color: 0xaaa89f, roughness: 0.9, side: THREE.DoubleSide })); m.frustumCulled = false; m.receiveShadow = true; return m;
   }
   private buildTile(k: string) {
     const l = this.S.roads, [X, , Z] = l.xyz, pos: number[] = [], nor: number[] = [], ar: number[] = [], idx: number[] = [], [tx0, tz0] = k.split(':').map((v) => +v * 512);
     for (const i of this.tiles.get(k) ?? []) { const w = SIDE_HALF[l.cls[i]] ?? 2, a = l.start[i], b = l.start[i + 1]; let s = 0, prev = -1; for (let j = a; j < b - 1; j++) { const dx = X[j + 1] - X[j], dz = Z[j + 1] - Z[j], L = Math.hypot(dx, dz), n = Math.max(1, Math.ceil(L / 7)); if (L < 0.01) continue; for (let q = j === a ? 0 : 1; q <= n; q++) { const x = X[j] + (dx * q) / n, z = Z[j] + (dz * q) / n; let ux = dx / L, uz = dz / L; if (q === n && j < b - 2) { const ex = X[j + 2] - X[j + 1], ez = Z[j + 2] - Z[j + 1], el = Math.hypot(ex, ez) || 1; ux += ex / el; uz += ez / el; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul; } const base = pos.length / 3; for (const sd of [-1, 0, 1]) { const px = x - uz * w * sd, pz = z + ux * w * sd; pos.push(px - tx0, this.E.paving(px, pz), pz - tz0); nor.push(0, 1, 0); ar.push(sd * w, s + (L * q) / n, w, 0); } if (prev >= 0) idx.push(prev, prev + 1, base, prev + 1, base + 1, base, prev + 1, prev + 2, base + 1, prev + 2, base + 2, base + 1); prev = base; } s += L; } }
     if (!idx.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aR', new THREE.Float32BufferAttribute(ar, 4)); g.setIndex(idx); const m = new THREE.Mesh(g, this.side); m.position.set(tx0, 0, tz0); m.receiveShadow = true; return m;
   }
-  setDirection(d: Direction) { this.dir = d; for (const m of this.markers.values()) { this.group.remove(m); (m.material as THREE.MeshStandardMaterial).map?.dispose(); (m.material as THREE.Material).dispose(); } this.markers.clear(); }
+  setDirection(d: Direction) { this.dir = d; for (const m of this.markers.values()) this.scrub(m); this.markers.clear(); }
+  private scrub(m: THREE.Mesh) { this.group.remove(m); (m.material as THREE.MeshStandardMaterial).map?.dispose(); (m.material as THREE.Material).dispose(); }
   /** Painted on the road: destination and kilometres to go, as on the real blue line. */
   private marker(km: number) {
     const c = document.createElement('canvas'); c.width = 256; c.height = 512; const x = c.getContext('2d')!, south = this.dir === 'south', togo = south ? this.R.length / 1000 - km : km; x.fillStyle = '#e9e9e2'; x.textAlign = 'center'; x.font = '700 92px "Zen Kaku Gothic New", sans-serif'; x.fillText(south ? '今治' : '尾道', 128, 330); x.font = '700 100px "Zen Kaku Gothic New", sans-serif'; x.fillText(String(Math.round(togo)), 100, 450); x.font = '700 54px "Zen Kaku Gothic New", sans-serif'; x.fillText('km', 200, 450); x.fillStyle = '#2f73c8'; x.beginPath(); x.moveTo(128, 20); x.lineTo(196, 116); x.lineTo(150, 116); x.lineTo(150, 220); x.lineTo(106, 220); x.lineTo(106, 116); x.lineTo(60, 116); x.fill();
@@ -59,20 +56,24 @@ export class Road {
   }
   update(s: number, cam: THREE.Vector3, view: number, budget = 2) {
     const c = Math.floor(s / CH), r = Math.ceil(view / CH); for (let d = 0, b = budget; d <= r && b > 0; d++) for (const k of d ? [c + d, c - d] : [c]) if (k >= 0 && k * CH < this.R.length - 1 && !this.chunks.has(k)) { const g = this.buildChunk(k); this.chunks.set(k, g); this.group.add(g); b--; }
-    for (const [k, g] of this.chunks) if (Math.abs(k - c) > r + 2) { this.group.remove(g); g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.geometry !== PIER) m.geometry.dispose(); }); this.chunks.delete(k); }
+    for (const [k, g] of this.chunks) if (Math.abs(k - c) > r + 2) { this.group.remove(g); g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !this.kept.has(m.geometry)) m.geometry.dispose(); }); this.chunks.delete(k); }
     const tx = Math.floor(cam.x / 512), tz = Math.floor(cam.z / 512); let tb = budget > 9 ? 99 : 1; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const k = `${tx + a}:${tz + b}`; if (tb > 0 && !this.tileMesh.has(k)) { const m = this.tiles.has(k) ? this.buildTile(k) : null; this.tileMesh.set(k, m); if (m) { this.group.add(m); tb--; } } }
     for (const [k, m] of this.tileMesh) { const [a, b] = k.split(':').map(Number); if (Math.max(Math.abs(a - tx), Math.abs(b - tz)) > 4) { if (m) { this.group.remove(m); m.geometry.dispose(); } this.tileMesh.delete(k); } }
-    const km = Math.round(s / 1000); for (const k of [km - 1, km, km + 1]) if (k > 0 && k * 1000 < this.R.length && !this.markers.has(k)) this.markers.set(k, this.marker(k)); for (const [k, m] of this.markers) if (Math.abs(k - km) > 2) { this.group.remove(m); this.markers.delete(k); }
+    const km = Math.round(s / 1000); for (const k of [km - 1, km, km + 1]) if (k > 0 && k * 1000 < this.R.length && !this.markers.has(k)) this.markers.set(k, this.marker(k)); for (const [k, m] of this.markers) if (Math.abs(k - km) > 2) { this.scrub(m); this.markers.delete(k); }
     if (Math.abs(s - this.last) > 20) { this.last = s; this.fence(s); }
   }
+  /** Railings and guard rails near the rider, one module every two metres; each module's road side is its own -X. */
   private fence(s: number) {
-    const R = this.R, i0 = Math.floor(s / 4), M = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Zv = new THREE.Vector3(); this.rail.reset(); this.railFar.reset(); this.guard.reset();
-    for (let i = Math.max(1, i0 - 250); i < Math.min(R.n - 2, i0 + 250); i++) { const near = Math.abs(i - i0) < 90, el = this.sideRail[i]; if (!el && !(near && (this.guardL[i] || this.guardR[i]))) continue; const p = R.at(i * 4), q = R.at(i * 4 + 4), w = R.widthAt(i * 4) / 2 + (el ? 0.2 : 0.45);
-      for (const sd of [-1, 1]) { if (el ? el !== 2 && el !== sd : !(sd < 0 ? this.guardL[i] : this.guardR[i])) continue; const ax = p.x - p.tz * w * sd, az = p.z + p.tx * w * sd, bx = q.x - q.tz * w * sd, bz = q.z + q.tx * w * sd; Zv.set(bx - ax, q.h - p.h, bz - az); const L = Zv.length(); Zv.normalize(); X.crossVectors(new THREE.Vector3(0, 1, 0), Zv).normalize().multiplyScalar(sd); Y.set(0, 1, 0); M.makeBasis(X, Y, Zv.multiplyScalar(L / 4)); M.setPosition(ax, p.h, az); (el ? (near ? this.rail : this.railFar) : this.guard).matrix(M); } }
+    const R = this.R, i0 = Math.floor(s / 4), M = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(); this.rail.reset(); this.railFar.reset(); this.guard.reset();
+    for (let i = Math.max(1, i0 - 250); i < Math.min(R.n - 2, i0 + 250); i++) { const far = Math.abs(i - i0), el = this.sideRail[i]; if (!el && !(far < 90 && (this.guardL[i] || this.guardR[i]))) continue; const B = el ? (far < 60 ? this.rail : this.railFar) : this.guard;
+      for (const s of [i * 4, i * 4 + 2]) { const p = R.at(s), q = R.at(s + 2), w0 = R.widthAt(s) / 2 + (el ? 0.2 : 0.45), w1 = R.widthAt(s + 2) / 2 + (el ? 0.2 : 0.45);
+        for (const sd of [-1, 1]) { if (el ? el !== 2 && el !== sd : !(sd < 0 ? this.guardL[i] : this.guardR[i])) continue; const a = [p.x - p.tz * w0 * sd, p.h, p.z + p.tx * w0 * sd], b = [q.x - q.tz * w1 * sd, q.h, q.z + q.tx * w1 * sd], [u, v] = sd > 0 ? [b, a] : [a, b]; Z.set(v[0] - u[0], v[1] - u[1], v[2] - u[2]); const L = Z.length(); X.crossVectors(Y, Z).normalize(); M.makeBasis(X, Y, Z.multiplyScalar(1 / 2)); if (L < 0.3) continue; M.setPosition(u[0], u[1], u[2]); B.matrix(M); } } }
     this.rail.commit(); this.railFar.commit(); this.guard.commit();
   }
 }
-const PIER = new THREE.BoxGeometry(1.6, 1, 1.2), MARK = new THREE.PlaneGeometry(1.25, 3.4).rotateX(-Math.PI / 2);
-function boxes(b: [number, number, number, number, number, number][]) { const g = b.map(([x, y, z, w, h, d]) => new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed()), n = g.reduce((s, q) => s + q.attributes.position.count, 0), o = new THREE.BufferGeometry(); for (const [k, sz] of [['position', 3], ['normal', 3]] as const) { const f = new Float32Array(n * sz); let p = 0; for (const q of g) { f.set(q.attributes[k].array as Float32Array, p); p += q.attributes[k].array.length; } o.setAttribute(k, new THREE.BufferAttribute(f, sz)); } return o; }
-function railing(full: boolean) { const b: [number, number, number, number, number, number][] = [[0, 1.32, 2, 0.09, 0.07, 4], [0, 1.08, 2, 0.05, 0.05, 4], [0, 0.14, 2, 0.05, 0.05, 4], [0, 0.66, 0, 0.08, 1.34, 0.08], [0, 0.66, 2, 0.08, 1.34, 0.08]]; if (full) for (let z = 0.16; z < 4; z += 0.16) b.push([0, 0.61, z, 0.022, 0.94, 0.022]); return boxes(b); }
-function guardrail() { return boxes([[0, 0.62, 2, 0.05, 0.12, 4], [-0.03, 0.52, 2, 0.04, 0.09, 4], [0, 0.42, 2, 0.05, 0.12, 4], [0.09, 0.3, 0, 0.11, 0.78, 0.11], [0.09, 0.3, 2, 0.11, 0.78, 0.11]]); }
+/** Where the road is cut into strips: every 3 m on a straight, down to a third of a metre in a tight bend, so that lines stay round. */
+export function stations(R: Route, s0: number, s1: number) {
+  const out = [s0]; let s = s0; while (s1 - s > 0.4) { let d = 3; const a = R.at(s); for (; d > 0.3; d /= 1.5) { const b = R.at(Math.min(s1, s + d)); if (a.tx * b.tx + a.tz * b.tz > 0.9965) break; } s = Math.min(s1, s + Math.max(d, 0.3)); if (s1 - s <= 0.4) s = s1; out.push(s); }
+  if (out[out.length - 1] !== s1) out.push(s1); return out;
+}
+const MARK = new THREE.PlaneGeometry(1.25, 3.4).rotateX(-Math.PI / 2);

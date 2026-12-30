@@ -6,8 +6,8 @@ import { shared } from './shared';
 export const REACH = 1.3;
 const MID = new THREE.Vector3(0, 0.85, 0);
 /** Light axes with z toward the sun, and the matrix from camera-relative positions to shadow map coordinates (z: depth). */
-export function lightFrame(centre: THREE.Vector3, sun: THREE.Vector3, camera: THREE.Vector3) {
-  const up = Math.abs(sun.y) > 0.98 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), x = new THREE.Vector3().crossVectors(up, sun).normalize(), y = new THREE.Vector3().crossVectors(sun, x), c = centre.clone().sub(camera), k = 0.5 / REACH;
+export function lightFrame(centre: THREE.Vector3, sun: THREE.Vector3, camera: THREE.Vector3, reach = REACH) {
+  const up = Math.abs(sun.y) > 0.98 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), x = new THREE.Vector3().crossVectors(up, sun).normalize(), y = new THREE.Vector3().crossVectors(sun, x), c = centre.clone().sub(camera), k = 0.5 / reach;
   return { x, y, toMap: new THREE.Matrix4().set(x.x * k, x.y * k, x.z * k, 0.5 - x.dot(c) * k, y.x * k, y.y * k, y.z * k, 0.5 - y.dot(c) * k, -sun.x * k, -sun.y * k, -sun.z * k, 0.5 + sun.dot(c) * k, 0, 0, 0, 1) };
 }
 export class CloseShadow {

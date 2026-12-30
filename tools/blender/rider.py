@@ -51,7 +51,7 @@ class Person:
         else: geom = list(bm.faces)
         g = set(geom); es = {e for f in g for e in f.edges}; vs = {v for f in g for v in f.verts}; r = bmesh.ops.bisect_plane(bm, geom=list(vs) + list(es) + list(g), plane_co=p, plane_no=n, clear_outer=clear); bm.to_mesh(o.data); bm.free(); o.data.update(); return o
     def fit(s, o): setco(o, H.skin(co(o), weights(o, H.NAMES), s.M)); return o
-    def drape(s, o, pin, soft=.4, stiff=12., gap=.0025, settle=26, slack=.05):
+    def drape(s, o, pin, soft=.4, stiff=12., gap=.006, settle=26, slack=.05, ease=.010):
         """Let the garment settle on the rider. Its natural shape is the one cut for the standing body, so cloth gathers wherever a joint is bent.
         pin: per vertex, how firmly it keeps to the place skinning gives it."""
         sc = bpy.context.scene; me = bpy.data.meshes.new("dummy"); me.from_pydata([tuple(p) for p in s.posed[:13380]], [], s.faces); d = bpy.data.objects.new("dummy", me); sc.collection.objects.link(d)
@@ -60,7 +60,25 @@ class Person:
         d.modifiers.new("c", "COLLISION"); d.collision.thickness_outer = gap; d.collision.thickness_inner = .02; d.collision.cloth_friction = 12
         m = o.modifiers.new("cloth", "CLOTH"); q = m.settings; q.quality = 7; q.mass = .18; q.tension_stiffness = q.compression_stiffness = stiff; q.shear_stiffness = stiff * .4; q.bending_stiffness = soft; q.tension_damping = q.compression_damping = 8; q.air_damping = 2; q.vertex_group_mass = "pin"; q.pin_stiffness = 1; q.shrink_min = -slack; q.rest_shape_key = k; m.collision_settings.collision_quality = 3; m.collision_settings.distance_min = gap; m.point_cache.frame_start = 1; m.point_cache.frame_end = settle; sc.frame_end = settle; sc.gravity = (0, 0, -9.8)
         for f in range(1, settle + 1): sc.frame_set(f)
-        e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); r = np.zeros(len(o.data.vertices) * 3); e.data.vertices.foreach_get("co", r); r = r.reshape(-1, 3).copy(); o.modifiers.remove(m); o.shape_key_clear(); o.vertex_groups.remove(o.vertex_groups["pin"]); bpy.data.objects.remove(d); sc.frame_set(1); setco(o, r); s.outside(o, gap); modify(o, "SMOOTH", factor=.3, iterations=1); return o
+        e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); r = np.zeros(len(o.data.vertices) * 3); e.data.vertices.foreach_get("co", r); r = r.reshape(-1, 3).copy(); o.modifiers.remove(m); o.shape_key_clear(); o.vertex_groups.remove(o.vertex_groups["pin"]); bpy.data.objects.remove(d); sc.frame_set(1); setco(o, r); s.press(o, ease); return o
+    def press(s, o, gap, over=None, rounds=2):
+        """Iron out the small creases: only the broad hang of the cloth is left, and it stays clear of what is beneath."""
+        for i in range(rounds): modify(o, "SMOOTH", factor=.5, iterations=8); s.outside(o, gap, over)
+        modify(o, "SMOOTH", factor=.5, iterations=5); s.outside(o, gap * .6, over)
+    def bridge(s, o):
+        """Trousers span the seat instead of following it: hollows behind are filled, nothing is drawn in."""
+        a = co(o); N = normals(o); w = np.clip(weights(o, H.NAMES)[:, [H.NAMES.index(q) for q in ("hips", "thighL", "thighR")]].sum(1) * 1.4 - .4, 0, 1) * np.clip((s.J["hips"][1] - a[:, 1]) / (.05 * s.k) + .5, 0, 1); modify(o, "SMOOTH", factor=.5, iterations=60); d = np.maximum(((co(o) - a) * N).sum(1), 0) * w; setco(o, a + N * d[:, None]); modify(o, "SMOOTH", factor=.5, iterations=3)
+    def tuck(s, o, over, gap=.007, again=3):
+        """What is worn underneath stays underneath."""
+        b = BVHTree.FromPolygons([tuple(p) for p in co(over)], [list(f.vertices) for f in over.data.polygons]); c = co(o)
+        for i, p in enumerate(c):
+            q, n, _, dist = b.find_nearest(Vector(p))
+            if q is None or dist > .035: continue
+            d = Vector(p) - q
+            if dist > .002 and abs(d.dot(n)) < .8 * dist: continue                                  # beyond the hem
+            if d.dot(n) > -gap: c[i] = np.array(q - n * gap)
+        setco(o, c)
+        if again: modify(o, "SMOOTH", factor=.5, iterations=5); s.tuck(o, over, gap, again - 1)
     def bvh(s): 
         if not hasattr(s, "_b"): s._b = BVHTree.FromPolygons([tuple(p) for p in s.posed[:13380]], s.faces)
         return s._b
@@ -97,7 +115,7 @@ class Person:
 def torso_mask(s, sleeves, legs=False, up=.02):
     W = H.W; n = H.NAMES; g = lambda *b: W[:, [n.index(x) for x in b]].sum(1); arms = g("uarmL", "uarmR"); fore = g("farmL", "farmR", "handL", "handR") + W[:, [i for i, q in enumerate(n) if q[0] == "f" and q[1].isdigit()]].sum(1); leg = g("thighL", "thighR"); low = g("shinL", "shinR", "footL", "footR")
     return dict(arms=arms, fore=fore, leg=leg, low=low, head=g("head"), neck=g("neck"))
-def top(s, name, m, sleeve, hem, off=.006, loose=.0, relax=8, sub=1, trim=None, cloth=True, soft=.4, neckz=.0, flare=0., decorate=None, stiff=12., hold=.05, over=None, slack=.06):
+def top(s, name, m, sleeve, hem, off=.006, loose=.0, relax=8, sub=1, trim=None, cloth=True, soft=.4, neckz=.0, flare=0., decorate=None, stiff=12., hold=.05, over=None, slack=.06, ease=.010):
     """Shirt: sleeve = how far down the arm (1 elbow, 2 wrist), hem = below the hip joint (m)."""
     k = s.k; t = torso_mask(s, sleeve); keep = (s.v[:, 2] > s.j["thighL"][2] - hem - .06) & (t["head"] < .35) & (t["low"] < .1)
     if sleeve < .95: keep &= t["fore"] < .5
@@ -111,11 +129,12 @@ def top(s, name, m, sleeve, hem, off=.006, loose=.0, relax=8, sub=1, trim=None, 
     if sub: modify(o, "SUBSURF", levels=sub, render_levels=sub)
     if decorate: decorate(s, o)
     c = co(o); pin = np.maximum(np.clip((c[:, 2] - (nk[2] - .055 * k)) / (.03 * k), 0, 1) * (np.abs(c[:, 0]) < .13 * k), hold)
-    if cloth and not FAST: s.drape(o, pin, soft, stiff, slack=slack)
+    if cloth and not FAST: s.drape(o, pin, soft, stiff, slack=slack, ease=ease)
     else: s.fit(o); s.outside(o, .002)
-    if over: s.outside(o, .004, over); modify(o, "SMOOTH", factor=.3, iterations=1); s.outside(o, .003, over)
-    s.hem(o); s.objs.append(o); return o
-def bottoms(s, name, m, length, off=.005, loose=.0, relax=6, sub=1, cloth=True, taper=1., soft=.5, decorate=None, stiff=14., hold=.05, slack=.06):
+    if over: s.outside(o, .006, over); s.press(o, .006, over, 1)
+    s.hem(o)
+    if over: s.tuck(over, o); s.objs.append(o); return o
+def bottoms(s, name, m, length, off=.005, loose=.0, relax=6, sub=1, cloth=True, taper=1., soft=.5, decorate=None, stiff=14., hold=.05, slack=.06, ease=.012):
     """Shorts or trousers: length down the leg (1 knee, 2 ankle)."""
     k = s.k; t = torso_mask(s, 0); keep = (s.v[:, 2] < s.j["waist"][2] + .10 * k) & (t["arms"] + t["fore"] < .2) & (H.W[:, [H.NAMES.index("footL"), H.NAMES.index("footR")]].sum(1) < .6)
     zc = s.j["thighL"][2]
@@ -126,9 +145,9 @@ def bottoms(s, name, m, length, off=.005, loose=.0, relax=6, sub=1, cloth=True, 
     if sub: modify(o, "SUBSURF", levels=sub, render_levels=sub)
     if decorate: decorate(s, o)
     c = co(o); pin = np.maximum(np.clip((c[:, 2] - (s.j["waist"][2] - .03 * k)) / (.03 * k), 0, 1), hold)
-    if cloth and not FAST: s.drape(o, pin, soft, stiff, slack=slack)
+    if cloth and not FAST: s.drape(o, pin, soft, stiff, slack=slack, ease=ease)
     else: s.fit(o); s.outside(o, .0015)
-    s.hem(o); s.objs.append(o); return o
+    s.bridge(o); s.hem(o); s.objs.append(o); return o
 def tight(s, name, m, keepfn, off, cuts, hem=.003, sub=0):
     o = s.base(name, keepfn, 0, off); o.data.materials.append(m)
     for c in cuts: s.cut(o, *c)
@@ -291,28 +310,28 @@ def dress(s, name):
     if name == "cross":                                          # club cyclist
         j, tr, sh = mat("jersey", white, .72), mat("jersey_trim", srgb("#1c6e8c"), .72), mat("shorts", srgb("#191d24"), .62)
         def deco(s, o): z = s.j["chest"][2] + .055; band(s, o, z, z + .075, tr); cuffs(tr, .60, 1)(s, o)
-        low = bottoms(s, "bibs", sh, .74, off=.0022, relax=2, cloth=False, decorate=None)
-        top(s, "jersey", j, .70, -.015, off=.0045, loose=.002, relax=5, sub=1, soft=.12, flare=.002, neckz=.8, decorate=deco, stiff=22, slack=.018, hold=.12, over=low)
+        low = bottoms(s, "bibs", sh, .74, off=.004, loose=.006, relax=4, cloth=False, decorate=None)
+        top(s, "jersey", j, .70, -.015, off=.008, loose=.012, relax=8, sub=1, soft=1.5, flare=.008, neckz=.8, decorate=deco, stiff=22, slack=.0, hold=.12, over=low)
         pass; g, c = arms_from(s, .62); skin_mesh(s, fm, [(g, c), legs_from(s, .66)]); socks(s, mat("sock", white, .85), 1.62); shoes(s, mat("shoe", srgb("#e9e7e2"), .5), mat("sole", srgb("#24262a"), .7), tr, mat("lace", srgb("#24262a"), .8))
         fing = [i for i, q in enumerate(H.NAMES) if q[0] == "f" and q[1].isdigit() and (q[1] == "1" and q[2] == "3" or q[1] != "1" and q[2] in "23")]; tight(s, "glove", mat("glove", srgb("#20242b"), .75), (H.W[:, [i for i, q in enumerate(H.NAMES) if q.startswith("hand") or q[0] == "f" and q[1].isdigit()]].sum(1) > .45) & (H.W[:, fing].sum(1) < .5) & (np.arange(len(s.v)) < 13380), .0016, [])
         helmet(s, mat("helmet", srgb("#f6f4ef"), .28), dark, "road"); shades(s, mat("lens", srgb("#2a1a12"), .06, .6), dark); hair(s, hm, "short", seed=3)
     elif name == "ebike":                                        # a grandfather out for the day: gilet over a polo shirt
         po, gi = mat("polo", srgb("#dfe6ea"), .85), mat("jersey", srgb("#5d7f6e"), .8); tr = mat("trousers", srgb("#a89b84"), .88)
-        low = bottoms(s, "trousers", tr, 1.93, off=.006, loose=.016, relax=8, taper=.55, soft=.10)
-        top(s, "polo", po, .84, -.17, off=.006, loose=.006, relax=8, flare=.013, soft=.08, neckz=.9, over=low)
-        gil = top(s, "gilet", gi, .10, -.005, off=.012, loose=.016, relax=12, soft=.3, slack=.045, neckz=.75, flare=.006, stiff=16, over=low); s.outside(gil, .009)
+        low = bottoms(s, "trousers", tr, 1.93, off=.009, loose=.024, relax=10, taper=.75, soft=1.2, slack=.01, ease=.016)
+        shirt = top(s, "polo", po, .84, -.17, off=.008, loose=.010, relax=10, flare=.022, soft=1., slack=.01, ease=.007, neckz=.9, over=low)
+        gil = top(s, "gilet", gi, .10, -.005, off=.017, loose=.022, relax=14, soft=2., slack=.0, neckz=.75, flare=.006, stiff=16, ease=.017, over=low); s.outside(gil, .006, shirt); s.press(gil, .006, shirt, 1); s.outside(gil, .006, shirt); s.tuck(shirt, gil); s.tuck(low, gil, .012)
         pass; g, c = arms_from(s, .74); skin_mesh(s, fm, [(g, c)]); socks(s, mat("sock", srgb("#3b4249"), .9), 1.75); shoes(s, mat("shoe", srgb("#5b4636"), .6), mat("sole", srgb("#d9d2c4"), .8), mat("shoe_flash", srgb("#4a382b"), .6), mat("lace", srgb("#cfc6b4"), .85))
         helmet(s, mat("helmet", srgb("#3b4a52"), .38), dark, "city"); specs(s); hair(s, hm, "short", seed=5)
     elif name == "mamachari":                                    # a parent in linen
         bl, tr = mat("jersey", srgb("#8fb1c9"), .9), mat("trousers", srgb("#e4dccb"), .9)
-        low = bottoms(s, "trousers", tr, 1.80, off=.006, loose=.026, relax=10, taper=.95, soft=.05, slack=.075, stiff=9)
-        top(s, "blouse", bl, 1.42, .015, off=.007, loose=.022, relax=12, flare=.014, soft=.04, slack=.075, neckz=.0, stiff=9, over=low)
+        low = bottoms(s, "trousers", tr, 1.80, off=.009, loose=.032, relax=12, taper=.95, soft=1., slack=.015, stiff=12, ease=.018)
+        top(s, "blouse", bl, 1.42, .015, off=.010, loose=.028, relax=14, flare=.018, soft=1., slack=.015, ease=.015, neckz=.0, stiff=12, over=low)
         pass; g, c = arms_from(s, 1.30); skin_mesh(s, fm, [(g, c), legs_from(s, 1.66)]); socks(s, mat("sock", srgb("#f4f3ee"), .9), 1.90); shoes(s, mat("shoe", srgb("#f0ede6"), .7), mat("sole", srgb("#f4f2ec"), .7), mat("shoe_flash", srgb("#c98f7c"), .7), mat("lace", srgb("#f8f6f0"), .85))
         helmet(s, mat("helmet", srgb("#e8dcc6"), .5), mat("helmet_dark", srgb("#5b463a"), .7), "city"); hair(s, hm, "pony", mat("tie", srgb("#c4574c"), .8), seed=2)
     else:
         te, sh, red = mat("jersey", srgb("#ff8dbb"), .88), mat("shorts", srgb("#d4407c"), .85), mat("jersey_trim", srgb("#c92f6c"), .8)
-        low = bottoms(s, "shorts", sh, .86, off=.006, loose=.022, relax=8, soft=.08)
-        tee = top(s, "tee", te, .80, -.03, off=.006, loose=.012, relax=8, flare=.016, soft=.07, neckz=.1, decorate=cuffs(red, .70, 1), over=low)
+        low = bottoms(s, "shorts", sh, .86, off=.008, loose=.026, relax=10, soft=.8, slack=.01, ease=.016)
+        tee = top(s, "tee", te, .80, -.03, off=.008, loose=.018, relax=10, flare=.020, soft=.8, slack=.01, ease=.012, neckz=.1, decorate=cuffs(red, .70, 1), over=low)
         g, c = arms_from(s, .66); skin_mesh(s, fm, [(g, c), legs_from(s, .72)]); socks(s, mat("sock", srgb("#f4f3ee"), .9), 1.60); shoes(s, mat("shoe", srgb("#f4f1ea"), .6), mat("sole", srgb("#f4f1ea"), .7), red, mat("lace", srgb("#ff8dbb"), .8))
         helmet(s, mat("helmet", srgb("#ff6fa8"), .3), dark, "peak", trim=red); hair(s, hm, "bunches", mat("tie", srgb("#ffe1ec"), .7), seed=4); rucksack(s, mat("bag", srgb("#f8bcd4"), .8), mat("bag_trim", srgb("#c92f6c"), .8), dark, tee)
 KEEP = dict(jersey=.40, polo=.32, gilet=.36, tee=.35, blouse=.36, bibs=.32, trousers=.42, shorts=.46, skin_limb=.36, glove=.40, skin_head=.52, helmet=.62, hair=.6, tail_hair=.6, sock=.4, shades=.5, strap=.6, straps=.6, shoeL=.85, shoeR=.85)

@@ -7,6 +7,7 @@ from scipy.spatial import cKDTree
 from common import *
 from bridges import BRIDGES, frame, deck
 from landmarks import LANDMARKS
+from motorways import motorways
 
 Z = np.load(f"{RAW}/terrain.npz"); H = Z["h"]; SD = Z["sd"]
 def samp(a, q, g): return map_coordinates(a, [(N - q[:, 1]) / g - .5, (q[:, 0] - W) / g - .5], order=1, mode="nearest")
@@ -82,8 +83,8 @@ P3, S2, (br, tn, bid, ramp) = resample(P, STEP, [br, tn, bid, ramp]); z = np.int
 ground = samp(H, P3, 32)
 flag = bid.copy(); flag[(bid == 0) & (br > 0)] = np.where(z[(bid == 0) & (br > 0)] - ground[(bid == 0) & (br > 0)] > 1.5, 100, 0)
 flag[(flag == 0) & (z - ground > 9)] = 100
-from underpass import pass_under
-z = pass_under(P3, z, flag, STEP)
+from underpass import meet_decks, pass_under
+z = meet_decks(pass_under(P3, z, flag, STEP), flag, STEP)
 grade = np.diff(z) / STEP
 i_ = np.argsort(-np.abs(grade))[:1]; print("steepest at", S2[i_], flag[i_])
 print(f"route {S2[-1]/1000:.2f} km, elev {z.min():.1f}..{z.max():.1f}, max grade {np.abs(grade).max()*100:.1f}%, climb {np.clip(np.diff(z),0,None).sum():.0f} m, viaduct {np.sum(flag==100)*STEP:.0f} m")
@@ -106,26 +107,13 @@ def poly_bytes(items):  # items: (class byte, coords Nx2 or Nx3) -> packed
     xyz = np.concatenate([np.c_[i[1], np.zeros(len(i[1]))] if i[1].shape[1] == 2 else i[1] for i in items]).astype("<f4")
     return hdr + cls + cnt + xyz.T.tobytes()
 RC = dict(primary=1, trunk=1, secondary=2, tertiary=3, unclassified=4, residential=5, service=6, living_street=5, track=7)
-roads, mways, rails = [], [], []
+roads, rails = [], []; mways = motorways(load("segment"), lambda q: samp(H, q, 32), P3, z, flag)
 corridor = shapely.unary_union([shapely.LineString(P3[i:i+26]).buffer(2.8) for i in range(0, len(P3) - 1, 25)]); shapely.prepare(corridor)
 
 for r in load("segment"):
     g = geom(r)
     fl = r["road_flags"] or []
     if r["subtype"] == "rail" and r["class"] == "standard_gauge" and NEAR(g) < 2500: rails.append((0, np.array(g.simplify(1).coords)[:, :2]))
-    if r["class"] == "motorway" and NEAR(g) < 3000 and g.length > 60:
-        isb = np.zeros(len(g.coords)); p0 = np.array(g.coords)[:, :2]; p, s0 = resample(p0, 8.0)
-        if len(p) < 6: continue
-        T = s0 / s0[-1]; b_ = np.zeros(len(p), bool); t_ = np.zeros(len(p), bool)
-        for f in fl:
-            a, e = f["between"] or (0, 1)
-            if "is_bridge" in f["values"]: b_ |= (T >= a) & (T <= e)
-            if "is_tunnel" in f["values"]: t_ |= (T >= a) & (T <= e)
-        Pm, zm, bm, fx = profile(p, b_ | t_, 8.0, lambda b: None, .05, 1e6)
-        c = np.where(bm > 0, 2, np.where(t_, 3, 1))  # 2: main bridge (mesh from Blender), 3: tunnel
-        cut = np.r_[0, np.where(np.diff(c))[0] + 1, len(c)]
-        for a, e in zip(cut, cut[1:]):
-            if c[a] == 1 and e - a > 2: mways.append((1, np.c_[Pm, zm][a:min(e + 1, len(c))]))
     k = RC.get(r["class"])
     if k and NEAR(g) < (900 if k < 6 else 350):
         g2 = g.simplify(.8)

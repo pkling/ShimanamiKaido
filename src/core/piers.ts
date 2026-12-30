@@ -33,7 +33,7 @@ export function motorwayPiers(E: Earthworks, l: Lines): Pier[] {
     const a = l.start[k], b = l.start[k + 1], len = [0]; for (let i = a + 1; i < b; i++) len.push(len[i - a - 1] + Math.hypot(X[i] - X[i - 1], Z[i] - Z[i - 1]));
     const at = (s: number) => { let i = 1; while (i < len.length - 1 && len[i] < s) i++; const q = a + i, d = len[i] - len[i - 1] || 1, t = (s - len[i - 1]) / d; return { x: lerp(X[q - 1], X[q], t), y: lerp(Y[q - 1], Y[q], t), z: lerp(Z[q - 1], Z[q], t), tx: (X[q] - X[q - 1]) / d, tz: (Z[q] - Z[q - 1]) / d }; };
     for (let i = 2; i < b - a; i += 5) for (const d of slide(24)) {
-      const s = len[i] + d; if (s < 0 || s > len[len.length - 1]) continue; const p = at(s), y = E.terrain.natural(p.x, p.z), top = p.y - 1.6; if (top - y <= 3) { if (d === 0) break; continue; }
+      const s = len[i] + d; if (s < 0 || s > len[len.length - 1]) continue; const p = at(s), y = E.height(p.x, p.z), top = p.y - 1.6; if (top - y <= 3) { if (d === 0) break; continue; }
       if (blocksRoute(E.route, p.x, p.z, top, 1.9, near(E))) continue; out.push({ x: p.x, z: p.z, y0: y - 2, y1: top, tx: p.tx, tz: p.tz }); break;
     }
   }

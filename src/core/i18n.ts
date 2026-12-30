@@ -10,11 +10,11 @@ const en = {
   hud: { relax: 'Relax', view: 'View', bell: 'Bell', photo: 'Photo', pause: 'Pause', pedal: 'Pedal', brake: 'Brake', openMap: 'Open the map', kmh: 'km/h', mph: 'mph', to: (d: string, t: string) => `${d} to ${t}`, next: (p: string, d: string) => `${p} in ${d}`, seek: 'Place along the ride', at: (p: string, d: string) => `${p}, ${d}` },
   home: {
     lead: (km: number) => `Shimanami Kaidō: ${km} kilometres by bicycle across the Seto Inland Sea, at true scale.`, go: 'Continue the ride', goNote: (at: string, d: string, dir: Direction, bike: string) => `${at}, ${d} in, to ${dir === 'south' ? 'Imabari' : 'Onomichi'} by ${bike.toLowerCase()}`, choose: 'Choose a bike',
-    other: (dir: Direction, at: string) => `Continue the ride to ${dir === 'south' ? 'Imabari' : 'Onomichi'}, ${at}`, fresh: 'New ride', stamps: 'Stamp book', settings: 'Settings', about: 'About the map', soundOn: 'Sound on', soundOff: 'Sound off', soundStart: 'Play music',
+    fresh: 'New ride', stamps: 'Stamp book', settings: 'Settings', about: 'About the map', soundOn: 'Sound on', soundOff: 'Sound off', soundStart: 'Play music',
   },
   garage: { bicycle: 'Bicycle', back: 'Back', plan: 'Plan the ride' },
   plan: {
-    title: 'Plan the ride', direction: 'Direction', dirs: { south: 'Onomichi → Imabari', north: 'Imabari → Onomichi' } as Record<Direction, string>, from: 'Start from', first: { south: 'The very beginning: Mukaishima ferry pier', north: 'The very beginning: Imabari Station' } as Record<Direction, string>, option: (e: string, j: string) => `${e}, ${j}`,
+    title: 'Plan the ride', direction: 'Direction', dirs: { south: 'Onomichi → Imabari', north: 'Imabari → Onomichi' } as Record<Direction, string>, from: 'Start from', first: { south: 'The very beginning: Mukaishima ferry pier', north: 'The very beginning: Imabari Station' } as Record<Direction, string>, onward: (at: string) => `Where you left off: ${at}`, option: (e: string, j: string) => `${e}, ${j}`,
     note: (d: string, t: string) => `${d} to ride, around ${t} at an easy pace.`, replaces: (at: string) => ` This replaces your saved ride in this direction, which is on ${at}.`, setOff: (t: string) => `Set off at ${t}`, weather: 'Weather', wx: { clear: 'Clear', haze: 'Spring haze', cloudy: 'Broken cloud' } as Record<Weather, string>, start: 'Start riding',
     heading: { south: 'Riding south, from Honshū to Shikoku', north: 'Riding north, from Shikoku to Honshū' } as Record<Direction, string>, startPin: (p: string) => `Start: ${p}`, finishPin: (p: string) => `Finish: ${p}`, ends: { south: 'Mukaishima pier', north: 'Imabari Station' } as Record<Direction, string>,
     map: (a: string, b: string) => `Map of the route. You ride from ${a} to ${b}.`,
@@ -53,11 +53,11 @@ const ja: Words = {
   hud: { relax: 'おまかせ', view: '視点', bell: 'ベル', photo: '写真', pause: '休憩', pedal: 'こぐ', brake: 'ブレーキ', openMap: '地図を開く', kmh: 'km/h', mph: 'mph', to: (d, t) => `${t}まで ${d}`, next: (p, d) => `${p}まで ${d}`, seek: '旅の現在地', at: (p, d) => `${p}・${d}` },
   home: {
     lead: (km) => `瀬戸内海を自転車で渡る${km}キロ。島も橋も、実物大で。`, go: '続きから走る', goNote: (at, d, dir, bike) => `${at}・${d}走行・${dir === 'south' ? '今治' : '尾道'}行き・${bike}`, choose: '自転車を選ぶ',
-    other: (dir, at) => `${dir === 'south' ? '今治' : '尾道'}行きの続き（${at}）`, fresh: '新しい旅', stamps: 'スタンプ帳', settings: '設定', about: 'この地図について', soundOn: '音 オン', soundOff: '音 オフ', soundStart: '音楽を流す',
+    fresh: '新しい旅', stamps: 'スタンプ帳', settings: '設定', about: 'この地図について', soundOn: '音 オン', soundOff: '音 オフ', soundStart: '音楽を流す',
   },
   garage: { bicycle: '自転車', back: '戻る', plan: '旅の計画へ' },
   plan: {
-    title: '旅の計画', direction: '方向', dirs: { south: '尾道 → 今治', north: '今治 → 尾道' }, from: '出発地点', first: { south: 'はじめから：向島の渡船のりば', north: 'はじめから：今治駅' }, option: (_e, j) => j,
+    title: '旅の計画', direction: '方向', dirs: { south: '尾道 → 今治', north: '今治 → 尾道' }, from: '出発地点', first: { south: 'はじめから：向島の渡船のりば', north: 'はじめから：今治駅' }, onward: (at) => `前回の続き：${at}`, option: (_e, j) => j,
     note: (d, t) => `残り${d}。のんびり走って約${t}です。`, replaces: (at) => `この方向の保存データ（${at}）は上書きされます。`, setOff: (t) => `出発時刻 ${t}`, weather: '天気', wx: { clear: '晴れ', haze: '春霞', cloudy: '晴れ時々くもり' }, start: '出発する',
     heading: { south: '南へ。本州から四国へ渡ります', north: '北へ。四国から本州へ渡ります' }, startPin: (p) => `出発：${p}`, finishPin: (p) => `到着：${p}`, ends: { south: '向島の渡船のりば', north: '今治駅' },
     map: (a, b) => `ルートの地図。${a}から${b}へ走ります。`,

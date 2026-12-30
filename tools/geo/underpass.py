@@ -1,6 +1,7 @@
 """Where the cycle route crosses beneath an expressway deck, make sure it really is beneath it: the profile is lowered
 until a rider clears the underside, with approaches no steeper than the ramps elsewhere. bake_vector.py calls pass_under();
-run on its own, this file applies the same step to the route.bin already in public/data."""
+then meet_decks() makes each approach arrive exactly at the height of its bridge.
+Run on its own, this file applies the same steps to the route.bin already in public/data."""
 import gzip, os, sys
 import numpy as np
 from bridges import BRIDGES, deck, frame
@@ -17,8 +18,18 @@ def pass_under(P, z, flag, step):
     on = (flag > 0) & (flag < 100); assert np.allclose(z[on], z0[on], atol=.02), "no room to descend from the bridge"
     ch = np.convolve((z != z0).astype(float), np.ones(9), "same") > 0; pad = np.pad(z, 3, mode="edge"); sm = sum(pad[3 + k:len(z) + 3 + k] for k in (-2, -1, 0, 1, 2)) / 5   # round the crests
     return np.where(ch & ~on, sm, z)
+def meet_decks(z, flag, step, reach=100.):
+    """An approach that ends a little above or below its deck would leave a kink at the joint: spread the difference over the approach."""
+    z = z.copy(); on = (flag > 0) & (flag < 100); m = int(reach / step)
+    for i in np.where(on[1:] != on[:-1])[0]:
+        d = 1 if on[i + 1] else -1                                                        # the way onto the deck
+        if on[max(0, min(len(z) - 1, i - d * 8))]: continue                               # deck to deck
+        k = np.arange(i - 3, i + 5); kink = (z[k + 1] - z[k]) - (z[k] - z[k - 1] + z[k + 2] - z[k + 1]) / 2; j = k[np.abs(kink).argmax()]; gap = kink[np.abs(kink).argmax()] * d
+        if abs(gap) < .1: continue
+        q = np.arange(m + 1); f = 1 - q / m; f = f * f * (3 - 2 * f); z[(j if d > 0 else j + 1) - d * q] += gap * f; print("deck joint at", j * step, "approach raised by", round(float(gap), 2), "m")
+    return z
 if __name__ == "__main__":
     f = os.path.join(os.path.dirname(__file__), "..", "..", "public", "data", "route.bin"); b = gzip.open(f).read(); n, step = np.frombuffer(b[:8], "<f4"); n = int(n)
-    q = np.frombuffer(b[8:8 + 12 * n], "<f4").reshape(3, n); flag = np.frombuffer(b[8 + 12 * n:8 + 13 * n], "u1"); z = pass_under(q[:2].T.astype(float), q[2].astype(float), flag, step)
+    q = np.frombuffer(b[8:8 + 12 * n], "<f4").reshape(3, n); flag = np.frombuffer(b[8 + 12 * n:8 + 13 * n], "u1"); z = pass_under(q[:2].T.astype(float), q[2].astype(float), flag, step); z = meet_decks(z, flag, step)
     i = np.where(np.abs(z - q[2]) > .01)[0]; print("changed s", i[0] * step if len(i) else None, i[-1] * step if len(i) else None, "by up to", np.abs(z - q[2]).max().round(2), "m; steepest there", (np.abs(np.diff(z)) / step)[i[0]:i[-1]].max().round(3) if len(i) else 0)
     open(f, "wb").write(gzip.compress(b[:8 + 8 * n] + z.astype("<f4").tobytes() + b[8 + 12 * n:], 9, mtime=0))

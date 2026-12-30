@@ -6,7 +6,7 @@ import { Earthworks } from '../../src/core/geo';
 import { motorwayPiers, viaductPiers } from '../../src/core/piers';
 import { info, route as R, scenery, terrain } from '../helpers';
 // Checked with its own distance search, not the one that places the columns.
-const E = new Earthworks(R, terrain()), line: { s: number; x: number; z: number; h: number; w: number }[] = []; for (let s = 0; s < R.length; s += 0.5) { const p = R.at(s); line.push({ s, x: p.x, z: p.z, h: p.h, w: R.widthAt(s) / 2 }); }
+const E = new Earthworks(R, terrain(), scenery().motorways), line: { s: number; x: number; z: number; h: number; w: number }[] = []; for (let s = 0; s < R.length; s += 0.5) { const p = R.at(s); line.push({ s, x: p.x, z: p.z, h: p.h, w: R.widthAt(s) / 2 }); }
 const hits = (l: { x: number; z: number; y0: number; y1: number }[], r: number) => l.flatMap((c) => { const q = line.find((p) => Math.abs(p.x - c.x) < 9 && Math.hypot(p.x - c.x, p.z - c.z) < p.w + r && c.y0 < p.h + 2.5 && c.y1 > p.h + 0.3); return q ? [`s=${q.s.toFixed(0)}`] : []; });
 describe('nothing stands on the road', () => {
   it('expressway columns', () => { const p = motorwayPiers(E, scenery().motorways); expect(p.length).toBeGreaterThan(250); expect(hits(p, 1.3)).toEqual([]); });

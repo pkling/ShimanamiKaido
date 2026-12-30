@@ -65,11 +65,17 @@ Newest at the bottom of each section. Status is *accepted* unless noted.
   10 to 19 mm further and looked flat. Road bumps move the rider, not the wheels, and side roads dip under the cycle path. Tests check it.
 - **A10. Files from `public/` are requested by content hash** (`?v=`). Pages lets browsers reuse files for ten minutes, and after an update
   one showed the new pink rider on the old orange bike.
-- **A11. Street furniture comes from Blender** (`tools/blender/street.py`): rails, guard rails, drinks machines, benches, signs, mirrors, lanterns, racks, cats, birds, columns, portals. Machines and temples face the road;
+- **A11. The game is under the MIT License; map data and fonts are not** (owner's choice). `public/data` stays under its sources' terms (ODbL,
+  Copernicus, CC BY 4.0) and the typefaces under the OFL. `public/THIRD-PARTY-NOTICES.txt` carries every licence text and ships with the site,
+  because the build strips the libraries' own notices. A test compares it with the installed packages, so an upgrade can't leave it stale.
+  The Copernicus sentences are quoted word for word from the licence that comes with the elevation tiles; don't reword them.
+- **A12. Street furniture comes from Blender** (`tools/blender/street.py`): rails, guard rails, drinks machines, benches, signs, mirrors, lanterns, racks, cats, birds, columns, portals. Machines and temples face the road;
   a bench with the sea behind it faces the sea. Where each stands is invented, and tests keep them off every road. The models' share of the size budget went from 4200 to
   4500 kB for them; the limit for the whole site stayed at 12 000 kB.
-- **A12. Clothes are smooth and a little loose** (owner's guidance). The cloth simulation's creases are ironed out, and the crumpled texture is gone; only a fine weave is left.
-- **A13. Stands are folded while riding** (owner's guidance). A test measures every bike.
+- **A13. Clothes are smooth and a little loose** (owner's guidance). The cloth simulation's creases are ironed out, and the crumpled texture is gone; only a fine weave is left.
+- **A14. Stands are folded while riding** (owner's guidance). A test measures every bike.
+- **A15. Whatever is derived from the map keeps the map's terms, wherever it is stored.** The ships' lanes and yards (`src/core/sealanes.json`) are built into the script, not kept in
+  `public/data`, so the notices, the README and the file itself name them. A test fails if the game imports a library that the notices don't carry.
 
 ## Gameplay
 - **P1. Relax mode is the default.** The bike holds an easy pace; pedalling and steering are optional.

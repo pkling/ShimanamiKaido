@@ -4,6 +4,7 @@ import type { BridgeInfo, Earthworks, Landmark, Scenery as Raw, WorldInfo } from
 import { hash2, mulberry, clamp } from '../core/math';
 import { Course, type Lane } from '../core/lanes';
 import harbour from '../core/sealanes.json';
+import { giveWay } from '../core/plots';
 import { patch } from './shared';
 import { SIDE_HALF } from './road';
 import { Batch, type Assets } from './assets';
@@ -12,6 +13,8 @@ export function deckAt(b: BridgeInfo, t: number) { const L = b.spans.reduce((a, 
 interface Boat { o: THREE.Object3D; course: Course; wake: THREE.Mesh; size: number }
 /** Something by the road, drawn only when the rider is near. */
 export interface Prop { node: string; x: number; y: number; z: number; yaw: number; s: number; scale: number }
+/** Ground a landmark's own model covers, m: the generic buildings of the same outlines are left out. */
+const ROOM: Record<string, number> = { station: 34, castle: 15, temple: 13, temple_red: 13, pagoda: 8 };
 const REACH: Record<string, number> = { cat: 160, cat_loaf: 160, vending: 700, tetrapod: 800, lantern: 500 };
 interface Car { b: number; dir: 1 | -1; t: number; v: number; kind: number; c: THREE.Color }
 
@@ -24,7 +27,7 @@ export class Scenery {
     for (const m of A.material('bridge_concrete')) { m.color.setHex(0xa39f95); }
     this.B = Object.fromEntries(W.bridges.map((b) => [b.id, b]));
     for (const b of W.bridges) { const g = A.models.get(`bridge_${b.id}`)!; g.position.set(b.mid[0], 0, -b.mid[1]); g.rotation.y = bridgeYaw(b.u); g.updateMatrixWorld(true); g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } o.matrixAutoUpdate = false; }); this.group.add(g); this.bridges.set(b.id, g); }
-    this.free = this.obstacles(S); this.landmarks(); this.seaworks(S); for (const n of new Set(this.placed.map((p) => p.node))) this.batches.set(n, new Batch(A.parts('street', n), n === 'tetrapod' ? 700 : 40, this.group, { cast: true }));
+    this.free = this.obstacles(S); this.landmarks(S); this.seaworks(S); for (const n of new Set(this.placed.map((p) => p.node))) this.batches.set(n, new Batch(A.parts('street', n), n === 'tetrapod' ? 700 : 40, this.group, { cast: true }));
     this.kei = new Batch(A.parts('street', 'kei'), 90, this.group, { cast: true, color: true }); this.truck = new Batch(A.parts('street', 'truck'), 40, this.group, { cast: true }); const r = mulberry(5), cols = [0xf2f2ee, 0xe8e8e4, 0x9aa3a8, 0x2a2d31, 0x7c1f22, 0x2b4a72, 0xb9c4a8, 0xe5d9b8];
     W.bridges.forEach((b, i) => { const L = b.spans.reduce((a, c) => a + c, 0), n = Math.max(2, Math.round(L / 190)); for (let k = 0; k < n; k++) this.cars.push({ b: i, dir: k % 2 ? 1 : -1, t: b.A + r() * L, v: 17 + r() * 5, kind: r() < 0.24 ? 1 : 0, c: new THREE.Color(cols[Math.floor(r() * cols.length)]) }); });
     this.poles = new Batch(A.parts('street', 'pole'), 60, this.group, { cast: true }); this.wires = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x16181a })); this.wires.frustumCulled = false; this.group.add(this.wires);
@@ -33,12 +36,15 @@ export class Scenery {
     { const b = this.B.kurushima3, R = E.route; for (let q = b.s[1] - 40; q < b.s[1] + 80; q += 2) { const p = R.at(q), dx = p.x - b.mid[0], dy = -p.z - b.mid[1]; if (Math.abs(dx * b.u[1] - dy * b.u[0]) < 3) { this.crossing.set(b.id, dx * b.u[0] + dy * b.u[1]); this.crossS = q; } } }
     this.fleet(); this.lights = [...A.material('window_glow'), ...A.material('lamp'), ...A.material('lens'), ...A.material('beacon'), ...A.material('headlamp')];
   }
+  /** Where the k-th utility pole stands, if there is one. */
+  private poleAt(k: number) { const R = this.E.route, q = k * 38, i = R.index(q); if (q < 5 || q > R.length - 5 || R.flag[i] || R.path[i]) return null; const p = R.at(q), w = R.widthAt(q) / 2 + 0.95, sd = Math.floor(q / 5200) % 2 ? 1 : -1, x = p.x - p.tz * w * sd, z = p.z + p.tx * w * sd; return this.E.terrain.shore(x, z) < 3 || hash2(Math.floor(q / 1300), 3) < 0.3 ? null : { x, z, a: Math.atan2(p.tx, p.tz) }; }
   /** Room for something of radius r: clear of buildings and side roads. */
   private free: (x: number, z: number, r: number) => boolean;
   private obstacles(S: Raw) {
     const C = 24, cell = new Map<string, [number, number, number][]>(), put = (x: number, z: number, r: number) => { const k = `${Math.floor(x / C)}:${Math.floor(z / C)}`, a = cell.get(k); if (a) a.push([x, z, r]); else cell.set(k, [[x, z, r]]); };
     const near = new Set<string>(); for (let s = 0; s < this.E.route.length; s += 16) { const p = this.E.route.at(s), a = Math.floor(p.x / 64), b = Math.floor(p.z / 64); for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) near.add(`${a + u}:${b + v}`); } const by = (x: number, z: number) => near.has(`${Math.floor(x / 64)}:${Math.floor(z / 64)}`);
     for (let i = 0; i < S.n; i++) if (by(S.bx[i], S.bz[i])) put(S.bx[i], S.bz[i], Math.hypot(S.bw[i], S.bd[i]) / 2);
+    for (let k = 0; k * 38 < this.E.route.length; k++) { const o = this.poleAt(k); if (o) put(o.x, o.z, 0.5); }
     const l = S.roads, [X, , Z] = l.xyz; for (let k = 0; k < l.count; k++) for (let i = l.start[k]; i < l.start[k + 1] - 1; i++) { const d = Math.hypot(X[i + 1] - X[i], Z[i + 1] - Z[i]), n = Math.ceil(d / 2); for (let j = 0; j <= n; j++) { const x = X[i] + ((X[i + 1] - X[i]) * j) / (n || 1), z = Z[i] + ((Z[i + 1] - Z[i]) * j) / (n || 1); if (by(x, z)) put(x, z, SIDE_HALF[l.cls[k]] ?? 2); } }
     return (x: number, z: number, r: number) => { const a = Math.floor(x / C), b = Math.floor(z / C); for (let u = a - 1; u <= a + 1; u++) for (let v = b - 1; v <= b + 1; v++) for (const [p, q, w] of cell.get(`${u}:${v}`) ?? []) if (Math.hypot(p - x, q - z) < w + r) return false; const n = this.E.nearest(x, z, true); if (n.i >= 0 && Math.sqrt(n.d2) < this.E.route.widthAt(n.i * this.E.route.step) / 2 + Math.min(r, 0.5)) return false; return !this.placed.some((p) => Math.hypot(p.x - x, p.z - z) < r + 1.2); };
   }
@@ -49,10 +55,10 @@ export class Scenery {
   private put(model: string, node: string, x: number, z: number, yaw = 0, scale = 1, y?: number) { const o = this.A.models.get(model)!.getObjectByName(node)!.clone(true); const w = new THREE.Group(); w.add(o); w.position.set(x, y ?? this.E.height(x, z), z); w.rotation.y = yaw; w.scale.setScalar(scale); w.traverse((q) => { if ((q as THREE.Mesh).isMesh) q.castShadow = q.receiveShadow = true; }); this.group.add(w); w.updateMatrixWorld(true); return w; }
   /** A spot beside the route, `off` metres to one side, facing the road. Picks the drier, flatter side. */
   private beside(s: number, off: number, side = 0) { const p = this.E.route.at(s); const f = (sd: number) => { const x = p.x - p.tz * off * sd, z = p.z + p.tx * off * sd; return { x, z, sd, sh: this.E.terrain.shore(x, z), dh: Math.abs(this.E.terrain.natural(x, z) - p.h) }; }; let q = f(side || 1); if (!side) { const o = f(-1), sc = (a: typeof q) => (a.sh < 6 ? 99 : 0) + a.dh; if (sc(o) < sc(q)) q = o; } return { x: q.x, z: q.z, yaw: Math.atan2(q.x - p.x, q.z - p.z) + Math.PI, ok: q.sh > 5 && q.dh < 7 }; }
-  private landmarks() {
+  private landmarks(S: Raw) {
     const L: Landmark[] = this.W.landmarks, at = (n: string) => L.find((l) => l.en.includes(n))!, node: Record<string, [string, number]> = { 'Senk': ['temple_red', 1.1], 'Kōsan-ji': ['temple_red', 1.35], 'Pagoda': ['pagoda', 1], 'Suigun Castle': ['castle', 1.1], 'Murakami Kaizoku': ['castle', 0.9], 'Ōyamazumi': ['temple', 1.4], 'Imabari Station': ['station', 1.3] };
-    for (const [k, [n, s]] of Object.entries(node)) { const l = at(k), p = this.E.route.at(l.s), z = -l.y; let x = l.x, zz = z; const d = Math.hypot(x - p.x, z - p.z); if (d < 22) { const b = this.beside(l.s, 26); x = b.x; zz = b.z; } this.put('landmarks', n, x, zz, Math.atan2(p.x - x, p.z - zz), s); }
-    const mon = this.beside(at("Cyclists' Sanctuary").s, 7, 0); this.put('landmarks', 'monument', mon.x, mon.z, mon.yaw);
+    for (const [k, [n, s]] of Object.entries(node)) { const l = at(k), p = this.E.route.at(l.s), z = -l.y; let x = l.x, zz = z; const d = Math.hypot(x - p.x, z - p.z); if (d < 22) { const b = this.beside(l.s, 26); x = b.x; zz = b.z; } this.put('landmarks', n, x, zz, Math.atan2(p.x - x, p.z - zz), s); giveWay(S, x, zz, ROOM[n] ?? 0); }
+    const ms = at("Cyclists' Sanctuary").s, mon = [0, 8, -8, 16, -16].flatMap((o) => [0, 1, -1].map((sd) => this.beside(ms + o, 8, sd))).find((b) => b.ok && this.free(b.x, b.z, 2.4)) ?? this.beside(ms, 8, 0); this.put('landmarks', 'monument', mon.x, mon.z, mon.yaw);
     for (const k of ['Shirataki', 'Hiraki', 'Kirōsan']) { const l = at(k); this.put('landmarks', 'viewdeck', l.x, -l.y, 0.4, 1.3); }
     const tr = at('Ōyamazumi'); this.put('landmarks', 'torii', tr.x + 60, -tr.y, Math.PI / 2, 1.5);
     const R = this.E.route, T = this.E.terrain, rnd = mulberry(23);
@@ -83,8 +89,8 @@ export class Scenery {
     for (let k = 0, t = 0; k < 34 && t < 6000; t++) { const p = this.E.route.at(r() * this.E.route.length), a = r() * 6.28, d = 220 + r() * 900, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, R = 60 + r() * 130; let ok = true; for (let q = 0; q < 8; q++) if (F.shore(x + Math.cos(q * 0.785) * R, z + Math.sin(q * 0.785) * R) > -30) ok = false; if (!ok) continue; const path = Array.from({ length: 10 }, (_, i) => [x + Math.cos(i * 0.628) * R, z + Math.sin(i * 0.628) * R * (0.5 + r() * 0.5)]); path.push([...path[0]]); add({ model: 'fishing', path, v: 1.4 + r() * 2.6, size: 2.4, start: r(), scale: 1, loop: true }); k++; }
   }
   private roadside(s: number) {
-    if (Math.abs(s - this.poleLast) < 60) return; this.poleLast = s; this.poles.reset(); const R = this.E.route, k0 = Math.floor(s / 38), pts: (THREE.Vector3 | null)[] = [], yaw: number[] = [];
-    for (let k = k0 - 16; k <= k0 + 22; k++) { const q = k * 38, i = R.index(q); if (q < 5 || q > R.length - 5 || R.flag[i] || R.path[i]) { pts.push(null); yaw.push(0); continue; } const p = R.at(q), w = R.widthAt(q) / 2 + 0.95, sd = Math.floor(q / 5200) % 2 ? 1 : -1, x = p.x - p.tz * w * sd, z = p.z + p.tx * w * sd; if (this.E.terrain.shore(x, z) < 3 || hash2(Math.floor(q / 1300), 3) < 0.3) { pts.push(null); yaw.push(0); continue; } const y = this.E.height(x, z), a = Math.atan2(p.tx, p.tz); pts.push(new THREE.Vector3(x, y, z)); yaw.push(a); this.poles.add(x, y, z, a, 1); }
+    if (Math.abs(s - this.poleLast) < 60) return; this.poleLast = s; this.poles.reset(); const k0 = Math.floor(s / 38), pts: (THREE.Vector3 | null)[] = [], yaw: number[] = [];
+    for (let k = k0 - 16; k <= k0 + 22; k++) { const o = this.poleAt(k); if (!o) { pts.push(null); yaw.push(0); continue; } const { x, z, a } = o, y = this.E.height(x, z); pts.push(new THREE.Vector3(x, y, z)); yaw.push(a); this.poles.add(x, y, z, a, 1); }
     this.poles.commit(); const v: number[] = []; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; if (!a || !b) continue; for (const [h, off] of [[9.05, -0.75], [9.05, 0], [9.05, 0.75], [8.35, -0.75], [8.35, 0.75], [6.3, 0.1], [6.0, 0.1]]) { const ax = a.x + Math.cos(yaw[i]) * off, az = a.z - Math.sin(yaw[i]) * off, bx = b.x + Math.cos(yaw[i + 1]) * off, bz = b.z - Math.sin(yaw[i + 1]) * off; for (let q = 0; q < 8; q++) for (const t of [q / 8, (q + 1) / 8]) v.push(ax + (bx - ax) * t, a.y + h + (b.y - a.y) * t - 4 * 0.55 * t * (1 - t), az + (bz - az) * t); } }
     this.wires.geometry.dispose(); this.wires.geometry = new THREE.BufferGeometry(); this.wires.geometry.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); this.wires.visible = v.length > 0;
   }

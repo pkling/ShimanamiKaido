@@ -28,3 +28,7 @@ export function settle(S: Scenery, R: Route) {
   }
   return moved;
 }
+/** Type of a building left out because a landmark stands there. */
+export const HIDDEN = 255;
+/** Leave out the generic buildings whose outlines reach within r of a landmark. */
+export function giveWay(S: Scenery, x: number, z: number, r: number) { for (let i = 0; r && i < S.n; i++) if (Math.abs(S.bx[i] - x) < r + 80 && Math.abs(S.bz[i] - z) < r + 80) { const [w, d] = footprint(S, i), a = (S.rot[i] / 255) * Math.PI, c = Math.cos(a), s = Math.sin(a), dx = x - S.bx[i], dz = z - S.bz[i]; if (Math.hypot(Math.max(Math.abs(dx * c - dz * s) - w / 2, 0), Math.max(Math.abs(dx * s + dz * c) - d / 2, 0)) < r) S.type[i] = HIDDEN; } }

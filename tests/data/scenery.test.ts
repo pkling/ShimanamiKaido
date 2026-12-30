@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Earthworks } from '../../src/core/geo';
-import { EAVES, footprint, kindOf, settle } from '../../src/core/plots';
+import { EAVES, footprint, HIDDEN, kindOf, settle } from '../../src/core/plots';
 import harbour from '../../src/core/sealanes.json';
 import { deckAt, Scenery } from '../../src/render/scenery';
 import { SIDE_HALF, stations } from '../../src/render/road';
@@ -27,6 +27,7 @@ describe('by the road', () => {
   it('bends are cut finely enough to look round', () => { for (let c = 0; c * 96 < R.length - 1; c++) { const l = stations(R, c * 96, Math.min(R.length, c * 96 + 96)); expect(l.length).toBeLessThan(200); for (let i = 1; i < l.length; i++) { const a = R.at(l[i - 1]), b = R.at(l[i]); expect(l[i]).toBeGreaterThan(l[i - 1]); expect(Math.acos(Math.min(1, a.tx * b.tx + a.tz * b.tz)), `s=${l[i]}`).toBeLessThan(0.16); } } });
   it('machines show their front to the rider', () => { for (const p of W.placed) if (['vending', 'rack', 'lantern', 'mirror'].includes(p.node)) { const q = R.at(p.s), dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz); expect((Math.sin(p.yaw) * dx + Math.cos(p.yaw) * dz) / l, `${p.node} s=${p.s.toFixed(0)}`).toBeGreaterThan(0.8); } });
   it('signs face along the road', () => { for (const p of W.placed) if (p.node === 'sign') { const q = R.at(p.s); expect(Math.abs(Math.sin(p.yaw) * q.tx + Math.cos(p.yaw) * q.tz)).toBeGreaterThan(0.97); } });
+  it('no generic building stands inside a landmark', () => { let n = 0; for (const g of W.group.children) { if (!['temple', 'temple_red', 'pagoda', 'castle', 'station'].includes(g.children[0]?.name)) continue; n++; for (let i = 0; i < raw.n; i++) if (raw.type[i] !== HIDDEN) expect(Math.hypot(raw.bx[i] - g.position.x, raw.bz[i] - g.position.z), g.children[0].name).toBeGreaterThan(8); } expect(n).toBeGreaterThan(4); });
   it('temples, the castle and the station face the ride', () => { for (const g of W.group.children) { const n = g.children[0]?.name; if (!['temple', 'temple_red', 'pagoda', 'castle', 'station'].includes(n)) continue; const l = info.landmarks.reduce((a, b) => (Math.hypot(b.x - g.position.x, -b.y - g.position.z) < Math.hypot(a.x - g.position.x, -a.y - g.position.z) ? b : a)), p = R.at(l.s), f = new THREE.Vector3(0, 0, 1).applyQuaternion(g.quaternion), dx = p.x - g.position.x, dz = p.z - g.position.z; expect((f.x * dx + f.z * dz) / Math.hypot(dx, dz), n).toBeGreaterThan(0.7); } });
 });
 describe('bridge entrances', () => {

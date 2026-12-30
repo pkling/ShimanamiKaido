@@ -99,4 +99,4 @@ for name, x0, z0 in YARDS:
         if f < best[0]: best = (f, x, z, math.atan2(-sz, sx), hit)
     if best[0] > 1e8: print("no flat shore for", name); continue
     yards.append(dict(name=name, x=int(best[1]), z=int(best[2]), yaw=round(best[3], 2))); print(f"{name:26} {best[1]:.0f} {best[2]:.0f}  {math.hypot(best[1] - x0, best[2] - z0):.0f} m from the mapped place, built-over score {best[4]:.2f}")
-json.dump(dict(lanes=lanes, yards=yards), open(f"{ROOT}/src/core/sealanes.json", "w"), separators=(",", ":")); print(os.path.getsize(f"{ROOT}/src/core/sealanes.json"), "bytes")
+json.dump(dict(licence="Derived from OpenStreetMap (ODbL 1.0) via Overture Maps, and Copernicus DEM GLO-30. Not under the MIT License: see public/THIRD-PARTY-NOTICES.txt", lanes=lanes, yards=yards), open(f"{ROOT}/src/core/sealanes.json", "w"), separators=(",", ":")); print(os.path.getsize(f"{ROOT}/src/core/sealanes.json"), "bytes")

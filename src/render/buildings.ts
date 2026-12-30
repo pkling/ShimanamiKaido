@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Earthworks, Scenery } from '../core/geo';
 import { hash2 } from '../core/math';
-import { DIM, footprint, kindOf, TYPES } from '../core/plots';
+import { DIM, footprint, HIDDEN, kindOf, TYPES } from '../core/plots';
 import { Batch, type Assets } from './assets';
 import { patch } from './shared';
 /** Boards, corrugated sheet and roof tiles, drawn in the shader so that large walls are never bare. */
@@ -32,7 +32,7 @@ export class Buildings {
   update(c: THREE.Vector3) {
     if (c.distanceTo(this.last) < 40) return; this.last.copy(c); for (const b of [...this.near, ...this.far]) b.reset(); const S = this.S, { near, far } = this.q, R = Math.ceil(far / 512), cx = Math.floor(c.x / 512), cz = Math.floor(c.z / 512);
     for (let r = 0; r <= R; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b += Math.abs(a) === r ? 1 : 2 * r || 1) for (const i of this.grid.get((cx + a) * 4096 + cz + b) ?? []) {
-      const d = Math.hypot(S.bx[i] - c.x, S.bz[i] - c.z); if (d > far) continue; if (d > 2600 && S.bw[i] * S.bd[i] < 110 && hash2(i, 5) > 0.55) continue; const k = this.kind[i], D = DIM[TYPES[k]]; let rot = (S.rot[i] / 255) * Math.PI; if (hash2(i, 9) > 0.5) rot += Math.PI;
+      const d = Math.hypot(S.bx[i] - c.x, S.bz[i] - c.z); if (d > far || S.type[i] === HIDDEN) continue; if (d > 2600 && S.bw[i] * S.bd[i] < 110 && hash2(i, 5) > 0.55) continue; const k = this.kind[i], D = DIM[TYPES[k]]; let rot = (S.rot[i] / 255) * Math.PI; if (hash2(i, 9) > 0.5) rot += Math.PI;
       if (Number.isNaN(this.y[i])) this.y[i] = d < near * 1.6 ? this.E.height(S.bx[i], S.bz[i]) : NaN; const y = Number.isNaN(this.y[i]) ? this.E.terrain.natural(S.bx[i], S.bz[i]) : this.y[i];
       const [bw, bd] = footprint(S, i, k), sx = bw / D[0], sz = bd / D[1], sy = Math.max(S.bh[i] / 4, 2.4) / D[2], h = hash2(i, 31), t = 0.80 + h * 0.3, w = (hash2(i, 77) - 0.5) * 0.10; (d < near ? this.near : this.far)[k].add(S.bx[i], Math.max(y, 0.8) - 0.15, S.bz[i], rot, sx, sy, sz, t + w, t, t - w);
     }

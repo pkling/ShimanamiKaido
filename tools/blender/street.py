@@ -168,13 +168,13 @@ def birds():
         L = r * 3.4 + chord * 1.25; k = r * (3.0 if tail == "fork" else 2.3); q.loft([[(-r * .5, -r * 2.4, .008), (r * .5, -r * 2.4, .008), (r * .5, -r * 2.4, -.008), (-r * .5, -r * 2.4, -.008)], [(-k, -L, .004), (0, -L * (.88 if tail == "fork" else 1.03), .004), (k, -L, .004), (0, -L * (.88 if tail == "fork" else 1.03), -.004)]], wing if tail == "fork" else body); return q.obj(name)
     br = mat("kite_brown", srgb("#5b3f28"), .9); dk = mat("kite_dark", srgb("#2c2018"), .9); wh = mat("gull_white", srgb("#eceeed"), .8); gy = mat("gull_grey", srgb("#a9b2b8"), .8); o.append(bird("kite", br, br, dk, .72, .27, "fork", .07, P("black"))); o.append(bird("gull", wh, gy, P("black"), .56, .17, "fan", .052, P("yellow"))); return o
 def portal():
-    """Mouth of an expressway tunnel, looking out along -Y: headwall, ring and wing walls, with the lit lining a few metres in."""
+    """Mouth of an expressway tunnel, looking out along -Y: headwall, ring and wing walls: darkness begins just inside."""
     q = B(); c = P("conc"); dk = P("black"); lamp = mat("window_glow", srgb("#f7e3b5"), .4, 0, emit=(1, .72, .38)); arc = lambda r, h, n=15: [(-r, -.6)] + [(-r * math.cos(t), h + r * math.sin(t)) for t in np.linspace(0, math.pi, n)] + [(r, -.6)]
     a = arc(5.7, 1.7); top = [(x, 9.4) if abs(x) < 7.2 else (x, 9.4) for x, _ in a]; out = [(-8.2, -.6)] + [(-8.2 + 16.4 * i / 14, 9.4) for i in range(15)] + [(8.2, -.6)]
     for y0, y1 in ((0, 1.0),): q.loft([[(x, y0, z) for x, z in a], [(x, y0, z) for x, z in out], [(x, y1, z) for x, z in out]], c, closed=False, caps=False)
-    ring = arc(6.15, 1.7); q.loft([[(x, .0, z) for x, z in ring], [(x, -.35, z) for x, z in ring], [(x, -.35, z) for x, z in a], [(x, 9, z) for x, z in a]], c, smooth=False, closed=False, caps=False)
-    q.loft([[(x, 9, z) for x, z in a], [(x, 30, z) for x, z in a]], dk, closed=False, caps=False); q.box((0, 30, 4), (13, .2, 10), dk); q.box((0, .5, 9.55), (17, 1.4, .35), c)
-    for s in (-1, 1): q.loft([[(s * 8.2, .5, 9.4), (s * 8.2, .5, -.6), (s * 8.7, .5, -.6), (s * 8.7, .5, 9.4)], [(s * 9.6, -7, 3.2), (s * 9.6, -7, -.6), (s * 10.1, -7, -.6), (s * 10.1, -7, 3.2)]], c); [q.box((s * 3.4, y, 6.05), (.25, 1.6, .12), lamp) for y in (2, 7, 14, 21)]
+    ring = arc(6.15, 1.7); q.loft([[(x, .0, z) for x, z in ring], [(x, -.35, z) for x, z in ring], [(x, -.35, z) for x, z in a], [(x, 1.6, z) for x, z in a]], c, smooth=False, closed=False, caps=False)
+    q.loft([[(x, 1.6, z) for x, z in a], [(x * .01, 1.6, 2 + (z - 2) * .01) for x, z in a]], dk, closed=False, caps=False); q.box((0, 1.9, 3.2), (11.4, .3, 7.6), dk); q.box((0, .5, 9.55), (17, 1.4, .35), c)
+    for s in (-1, 1): q.loft([[(s * 8.2, .5, 9.4), (s * 8.2, .5, -.6), (s * 8.7, .5, -.6), (s * 8.7, .5, 9.4)], [(s * 9.6, -7, 3.2), (s * 9.6, -7, -.6), (s * 10.1, -7, -.6), (s * 10.1, -7, 3.2)]], c); [q.box((s * 3.4, y, 6.05), (.25, .9, .12), lamp) for y in (.9,)]
     return done(q.obj("portal"), 30)
 def tetrapod():
     q = B(); c = mat("tetrapod", srgb("#9d9a90"), .95); r = 1.15

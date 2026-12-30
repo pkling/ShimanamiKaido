@@ -2,6 +2,7 @@
   "name": "shimanami-kaido",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "A calm ride across the Seto Inland Sea, at true scale.",
   "scripts": {

@@ -14,10 +14,11 @@ export const resist = (b: BikeSpec, v: number, grade: number) => b.mass * G * (M
 /** Advance the ride. Never stalls uphill, never runs away downhill: the rider feathers the brakes for you. */
 export function stepRide(r: RideState, b: BikeSpec, input: RideInput, grade: number, curvature: number, minLat: number, maxLat: number, dt: number) {
   const pedal = clamp(input.pedal, 0, 1), brake = clamp(input.brake, 0, 1);
-  const want = pedal > 0.02 ? (pedal <= 0.6 ? (b.easy * pedal) / 0.6 : b.easy + ((b.push - b.easy) * (pedal - 0.6)) / 0.4) : 0;
+  const want = pedal > 0.02 && !(brake > 0) ? (pedal <= 0.6 ? (b.easy * pedal) / 0.6 : b.easy + ((b.push - b.easy) * (pedal - 0.6)) / 0.4) : 0;
   const steep = 1 + clamp(grade, 0, 0.1) * 7; // people push a little harder uphill
   const tooFast = clamp((b.maxSpeed * 0.78 - r.v) / (b.maxSpeed * 0.12), 0, 1); // spun out: stop pedalling
-  r.power = want * steep * tooFast; r.motor = b.assist ? Math.min(r.power * assistRatio(r.v), 250) : 0;
+  r.power = damp(r.power, want * steep * tooFast, 5, dt); if (r.power < 0.5) r.power = 0; // legs take a moment to change their mind
+  r.motor = b.assist ? Math.min(r.power * assistRatio(r.v), 250) : 0;
   const drive = ((r.power + r.motor) * ETA) / Math.max(r.v, 1.1);
   let a = (drive - (r.v > 0.05 || grade < 0 ? resist(b, r.v, grade) : Math.min(drive, resist(b, r.v, grade)))) / (b.mass * 1.02);
   a = clamp(a, -2.2, pedal > 0.02 ? 1.1 : 2);
@@ -35,7 +36,7 @@ export function stepRide(r: RideState, b: BikeSpec, input: RideInput, grade: num
   if (r.lateral < minLat) { r.lateral = damp(r.lateral, minLat, 6, dt); r.vl = Math.max(r.vl, 0); } else if (r.lateral > maxLat) { r.lateral = damp(r.lateral, maxLat, 6, dt); r.vl = Math.min(r.vl, 0); }
   const leanT = clamp(Math.atan((r.v * r.v * curvature) / G) * 0.9 + r.vl * 0.085, -0.38, 0.38); r.lean = damp(r.lean, leanT, 5, dt);
   // drivetrain
-  r.coasting = r.power < 4;
+  r.coasting = r.power < (r.coasting ? b.easy * 0.22 : b.easy * 0.06); // two thresholds, so the feet don't flutter between pedalling and freewheeling
   const rev = r.v / (2 * Math.PI * b.wheel), ideal = 1.12; let g = 0; for (let i = 0; i < b.gears.length; i++) if (Math.abs(rev / b.gears[i] - ideal) < Math.abs(rev / b.gears[g] - ideal)) g = i;
   if (Math.abs(rev / b.gears[r.gear] - ideal) > Math.abs(rev / b.gears[g] - ideal) + 0.12) r.gear = g;
   r.cadence = damp(r.cadence, r.coasting ? 0 : rev / b.gears[r.gear], 6, dt); r.crank = (r.crank + r.cadence * 2 * Math.PI * dt) % (Math.PI * 2);
@@ -43,4 +44,7 @@ export function stepRide(r: RideState, b: BikeSpec, input: RideInput, grade: num
 }
 
 /** Effort that holds the bike's natural cruising pace: used by "relax" (auto-ride). */
-export function cruisePedal(b: BikeSpec, v: number, grade: number) { const target = b.cruise * clamp(1 - grade * 9, 0.42, 1.25), k = clamp(0.6 + (target - v) * 0.5 + clamp(grade, 0, 0.1) * 5, 0, 1); return v > target * 1.12 ? 0 : k; }
+export function cruisePedal(b: BikeSpec, v: number, grade: number) {
+  const target = b.cruise * clamp(1 - grade * 9, 0.42, 1.25), k = clamp(0.6 + (target - v) * 0.5 + clamp(grade, 0, 0.1) * 5, 0, 1);
+  return k * clamp((target * 1.24 - v) / (target * 0.18), 0, 1); // eases off, never snaps off
+}

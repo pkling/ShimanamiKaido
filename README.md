@@ -1,5 +1,9 @@
 # Shimanami Kaidō
 
+**[▶ Play it in your browser](https://pkling.github.io/ShimanamiKaido/)**
+
+[![Deploy to GitHub Pages](https://github.com/pkling/ShimanamiKaido/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/pkling/ShimanamiKaido/actions/workflows/deploy.yml)
+
 A calm bicycle ride across the Seto Inland Sea, at true scale, in the browser. Seventy-four kilometres from the
 Mukaishima ferry pier to Imabari Station, over every bridge between, in either direction.
 
@@ -39,8 +43,22 @@ Every pull request and push runs all of it. The view tests can only tell that a 
 pictures are attached to each run (`views-and-report-*`) so that a person can judge how it looks.
 
 ## Hosting
-`main` deploys to GitHub Pages after the tests pass, then a smoke test rides the live site. One-time setup:
-**Settings → Pages → Source: GitHub Actions**.
+The game is a static site on GitHub Pages, at <https://pkling.github.io/ShimanamiKaido/>. There is no server: everything
+is a file in `dist/`, and paths are relative, so the same build works at any address.
+
+Every push to `main`, including a merged pull request, deploys automatically
+([`deploy.yml`](.github/workflows/deploy.yml)):
+
+1. **Test**: the full set of checks above ([`ci.yml`](.github/workflows/ci.yml)). If any fails, nothing is deployed.
+2. **Package**: the very build that was tested, not a second one.
+3. **Deploy** to GitHub Pages, with one retry.
+4. **Smoke test**: a browser rides the live site. A failure here marks the run as failed, but the new version stays up.
+
+Pull requests and other branches are tested but not deployed. To deploy again without a new commit, use **Run workflow** on
+the [deploy workflow's page](https://github.com/pkling/ShimanamiKaido/actions/workflows/deploy.yml), with `main` selected.
+
+To host a fork, set **Settings → Pages → Source: GitHub Actions** once. It is then served at
+`https://<owner>.github.io/<repository>/`.
 
 ## Rebuilding the world and models
 The results are committed, so this is only needed when changing them. Do not edit `public/data` or `public/models` by hand.

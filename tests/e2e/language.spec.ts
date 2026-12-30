@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, go, onTitle, open, riding, state, test } from './play';
+import { QUICK, expect, go, onTitle, open, riding, state, test } from './play';
 const JP = /[\u3040-\u30ff\u3400-\u9fff]/;
 /** Text nodes on show that are still English, leaving out names, units and things that stay as they are. */
 const english = (page: Page) => page.evaluate(() => { const out: string[] = [], w = document.createTreeWalker(document.getElementById('ui')!, NodeFilter.SHOW_TEXT); while (w.nextNode()) { const e = w.currentNode.parentElement!, t = w.currentNode.textContent!.trim(); if (/[A-Za-z]{3,}/.test(t) && !/[\u3040-\u30ff\u3400-\u9fff]/.test(t) && !e.closest('[lang=en], kbd, a, .load') && e.offsetParent) out.push(t); } return out; });
@@ -9,7 +9,7 @@ test('the language can be switched on the title screen, and is kept', async ({ p
   await page.reload(); await onTitle(page); await expect(page.getByTestId('begin')).toHaveText('自転車を選ぶ'); await page.getByRole('button', { name: 'English' }).click(); await expect(page.getByTestId('begin')).toHaveText('Choose a bike'); await expect(page).toHaveTitle('Shimanami Kaidō');
 });
 test('every screen is in Japanese when Japanese is chosen', async ({ page }) => {
-  await open(page, 'quality=low&nopals=1&test=1&res=0.3&lang=ja'); const clear = async (at: string) => { expect(await english(page), at).toEqual([]); };
+  await open(page, `quality=low&nopals=1&lang=ja&${QUICK}`); const clear = async (at: string) => { expect(await english(page), at).toEqual([]); };
   await page.getByTestId('settings').click(); await clear('settings'); await page.getByTestId('close').click(); await page.getByRole('button', { name: 'スタンプ帳' }).click(); await clear('stamps'); await page.getByRole('button', { name: '閉じる' }).click(); await page.getByRole('button', { name: 'この地図について' }).click(); await expect(page.locator('.credits')).toContainText('OpenStreetMap contributors'); await page.getByRole('button', { name: '閉じる' }).click();
   await page.getByTestId('begin').click(); await expect(page.getByTestId('garage')).toBeVisible(); for (const b of ['電動アシスト自転車', 'ママチャリ', '子ども用マウンテンバイク', 'クロスバイク']) { await page.getByRole('button', { name: b }).click(); await expect(page.locator('.who h2')).toHaveText(b); await clear(b); }
   await page.getByTestId('plan').click(); await clear('planner'); await page.getByTestId('start').click(); await riding(page); await clear('ride'); await expect(page.locator('.track')).toContainText('今治まで');

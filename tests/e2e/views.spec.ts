@@ -1,9 +1,9 @@
-import { expect, go, look, open, state, test } from './play';
+import { expect, look, open, picture, state, test } from './play';
 // A frame can't be judged beautiful by a machine, but it can be judged broken: black, blank, flat, sky missing,
 // or too heavy. The pictures are attached to every run so that a person can judge the rest.
 const VIEWS: [string, object, 'day' | 'low'][] = [['innoshima', { s: 9880, hour: 10 }, 'day'], ['ikuchi', { s: 21000, hour: 11 }, 'day'], ['tatara', { s: 35900, hour: 9.5 }, 'day'], ['omishima', { s: 43950, hour: 14 }, 'day'], ['hakata-oshima', { s: 48500, hour: 11, dir: 'north' }, 'day'], ['kurushima', { s: 65000, hour: 8 }, 'day'], ['kurushima-sunset', { s: 65300, hour: 17.9, dir: 'north' }, 'low'], ['kurushima-night', { s: 65000, hour: 20.5 }, 'low'], ['onomichi-end', { s: 300, hour: 9 }, 'day'], ['citrus-coast', { s: 31000, hour: 15 }, 'day'], ['sunset-beach', { s: 32300, hour: 17 }, 'day'], ['imabari', { s: 73800, hour: 12, weather: 'cloudy' }, 'day'], ['haze', { s: 52000, hour: 8, weather: 'haze' }, 'day']];
 for (const [name, o, light] of VIEWS) test(`view: ${name}`, async ({ page }, info) => {
-  await open(page, 'quality=low&nopals=1&test=1'); await go(page, o, 6); await page.addStyleTag({ content: '#ui{display:none}' }); const png = await page.screenshot({ timeout: 60_000 }); await info.attach(name, { body: png, contentType: 'image/png' });
+  await open(page, 'quality=low&nopals=1&test=1&paint=1000'); await picture(page, o); await page.addStyleTag({ content: '#ui{display:none}' }); const png = await page.screenshot({ timeout: 60_000 }); await info.attach(name, { body: png, contentType: 'image/png' });
   const all = await look(page, png), sky = await look(page, png, 0, 0.18), { stats } = await state(page); expect(all.sd, 'has contrast').toBeGreaterThan(light === 'day' ? 25 : 10); expect(all.black, 'not black').toBeLessThan(light === 'day' ? 0.12 : 0.6); expect(all.mean).toBeGreaterThan(light === 'day' ? 60 : 8); expect(all.mean).toBeLessThan(215); if (light === 'day' && name !== 'innoshima') expect(sky.b, 'sky is blue or bright').toBeGreaterThan(105);
   expect(stats.calls, 'draw calls at low quality').toBeLessThan(2200); expect(stats.tris, 'triangles at low quality').toBeLessThan(1_900_000);
 });

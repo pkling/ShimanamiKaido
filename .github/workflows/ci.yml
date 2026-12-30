@@ -1,10 +1,13 @@
 name: CI
+# Once per change: a pull request tests every commit pushed to it, and the deploy tests main again before publishing.
 on:
   pull_request:
-  push: { branches-ignore: [main] }
   workflow_call:
   workflow_dispatch:
 permissions: { contents: read }
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true # only an older commit of the same pull request
 jobs:
   check:
     name: Lint, types, unit, geography, assets
@@ -17,9 +20,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm run test:unit
-      - run: npm run test:data
-      - run: npm run test:assets
+      - run: npm test # unit, map data and models together, on every core
   build:
     name: Build and size budget
     runs-on: ubuntu-latest
@@ -46,6 +47,8 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - uses: actions/cache@v6
+        with: { path: ~/.cache/ms-playwright, key: "chromium-${{ hashFiles('package-lock.json') }}" }
       - name: Install Chromium (its system libraries are on the runner image; retried in case a download hangs)
         run: for i in 1 2 3; do timeout 120 npx playwright install --only-shell chromium && exit 0; done; exit 1
       - uses: actions/download-artifact@v8

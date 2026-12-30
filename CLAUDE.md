@@ -8,14 +8,15 @@ Read this first. It holds the owner's guidance (binding) and points to the decis
 - A **calm simulation** of riding the Shimanami Kaido. No fail states, timers or pressure.
 - **Both directions** of the trail.
 - Vehicle choice: **cross bike, e-bike, mamachari, kids' mountain bike**.
-- **Pick up where you left off** next time, using browser-side storage.
+- **Pick up where you left off** next time, using browser-side storage. One *continue* option only. Saves are versioned and must survive every update.
+- In relax mode the rider **goes round slower riders on the right**, never through them.
 - Top priorities: **geographical accuracy** and **visual quality**, e.g. the stunning views from the bridges.
-- **Riders should look real**, as in a big-budget game. The mamachari has a child seat; the kids' bike and its rider's outfit are pink.
+- **Riders should look real**, as in a big-budget game: smooth, slightly loose clothes, and stands folded while riding. The mamachari has a child seat; the kids' bike and its rider's outfit are pink.
 - **Relaxing, Japanese-inspired ambient music** on the title and bicycle screens as well.
 - The whole game in **English and Japanese**, switched on the title screen. Add both whenever text is added (`src/core/i18n.ts`).
 - The ride planner must make the **direction of travel** obvious. Nothing may block the cycle path; motion is smooth, with no pop-in near the rider.
 - Hosted on **GitHub Pages** (static files only, everything under a sub-path).
-- **Comprehensive testing for each PR and build.**
+- **Comprehensive testing for each PR and build**, as fast as it can be without losing coverage.
 - Keep this guidance and the decisions made along the way in Markdown in the repo.
 
 ## Working rules

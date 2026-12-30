@@ -36,13 +36,13 @@ npm run build      # static site in dist/
 | Command | Checks |
 |---|---|
 | `npm run lint`, `npm run typecheck` | code |
-| `npm run test:unit` | physics, saves and migrations, formatting, quality tiers, both languages, the music's scales and tuning |
-| `npm run test:data` | route, bridges against published figures, landmarks, terrain; rides all 74 km with every bike in both directions; nothing stands in the path |
-| `npm run test:assets` | glTF validity, rigs, riders' reach to pedals and grips, triangle budgets, bridge lengths, Japanese glyph coverage |
+| `npm run test:unit` | physics, overtaking, saves and upgrades from every earlier version, bridge shadows, formatting, quality tiers, both languages, the music's scales and tuning |
+| `npm run test:data` | route, bridges against published figures, landmarks, terrain; rides all 74 km with every bike in both directions; every bridge entrance; ships at sea; nothing stands in the path |
+| `npm run test:assets` | glTF validity, rigs, riders' reach to pedals and grips, folded stands, triangle budgets, bridge lengths, Japanese glyph coverage |
 | `npm run test:budget` | download size of the built site |
-| `npm run test:e2e` | the built game in Chromium, served under a sub-path like GitHub Pages: every bike and direction, resume, settings, languages, planner, music, phone layout, 13 views |
+| `npm run test:e2e` | the built game in Chromium, served under a sub-path like GitHub Pages: every bike and direction, overtaking, resume, updates from old saves, settings, languages, planner, music, phone layout, 13 views |
 
-Every pull request and push runs all of it. The view tests can only tell that a picture is *broken*; the
+Every pull request runs all of it, and so does every deploy. For a branch without a pull request, start the CI workflow by hand. The view tests can only tell that a picture is *broken*; the
 pictures are attached to each run (`views-and-report-*`) so that a person can judge how it looks.
 
 ## Hosting
@@ -73,11 +73,13 @@ Set `SHIMANAMI_RAW` to a folder for source downloads.
    `dem_n33.tif`, `dem_n34.tif` (`w` = E132), and the ESA WorldCover 2021 v200 tile from `esa-worldcover`, saved as `wc.tif`.
 2. `tools/geo/fetch_overture.py <theme> <type> <out.parquet>` for each Overture type used.
 3. In `tools/geo`: `route.py`, then `bake_terrain.py`, then `bake_vector.py`. The output is byte-for-byte reproducible.
-4. `tools/blender/{bridges,bikes,rider,foliage_tex,plants,props}.py` write to `build/models`; `npm run models` compresses them.
+   `motorways.py` and `lanes.py` can also be run alone: the first replaces only the expressway in `scenery.bin`, the second writes
+   `src/core/sealanes.json` from the baked data. Run `lanes.py` after any change to the terrain or the route.
+4. `tools/blender/{bridges,bikes,rider,foliage_tex,plants,props,street}.py` write to `build/models`; `npm run models` compresses them.
    `rider.py` needs a checkout of [makehuman](https://github.com/makehumancommunity/makehuman) at `$MAKEHUMAN` and of
    [mpfb2](https://github.com/makehumancommunity/mpfb2) at `$MPFB` (by default side by side in `~/makehumancommunity`), and the bikes
    built first. Then `python tools/blender/rider.py cross ebike mamachari kids`; `FAST=1` skips the cloth simulation.
-   `tools/geo/underpass.py` has already been applied to `route.bin`: run it only after a fresh `route.py`.
+   `tools/geo/underpass.py` (underpasses and bridge joints) has already been applied to `route.bin`: run it only after a fresh `route.py`.
 5. `tools/make-fonts.py` after adding Japanese text (a test tells you when a character is missing).
 
 `node tools/shoot.mjs out tatara:s=35900,hour=9.5` takes screenshots from a running `npm run preview`.

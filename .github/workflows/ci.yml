@@ -34,22 +34,23 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: site, path: dist, retention-days: 14 }
   play:
-    name: Play it in a browser (${{ matrix.shard }}/6)
+    name: Play it in a browser (${{ matrix.shard }}/8)
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      matrix: { shard: [1, 2, 3, 4, 5, 6] }
+      matrix: { shard: [1, 2, 3, 4, 5, 6, 7, 8] }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - name: Install Chromium (its system libraries are on the runner image; retried in case a download hangs)
+        run: for i in 1 2 3; do timeout 120 npx playwright install --only-shell chromium && exit 0; done; exit 1
       - uses: actions/download-artifact@v8
         with: { name: site, path: dist }
-      - run: npx playwright test --shard=${{ matrix.shard }}/6
+      - run: npx playwright test --shard=${{ matrix.shard }}/8
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: 'views-and-report-${{ matrix.shard }}', path: playwright-report, retention-days: 14, if-no-files-found: ignore }

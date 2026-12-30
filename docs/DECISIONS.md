@@ -53,6 +53,10 @@ Newest at the bottom of each section. Status is *accepted* unless noted.
   10 to 19 mm further and looked flat. Road bumps move the rider, not the wheels, and side roads dip under the cycle path. Tests check it.
 - **A10. Files from `public/` are requested by content hash** (`?v=`). Pages lets browsers reuse files for ten minutes, and after an update
   one showed the new pink rider on the old orange bike.
+- **A11. The game is under the MIT License; map data and fonts are not** (owner's choice). `public/data` stays under its sources' terms (ODbL,
+  Copernicus, CC BY 4.0) and the typefaces under the OFL. `public/THIRD-PARTY-NOTICES.txt` carries every licence text and ships with the site,
+  because the build strips the libraries' own notices. A test compares it with the installed packages, so an upgrade can't leave it stale.
+  The Copernicus sentences are quoted word for word from the licence that comes with the elevation tiles; don't reword them.
 
 ## Gameplay
 - **P1. Relax mode is the default.** The bike holds an easy pace; pedalling and steering are optional.

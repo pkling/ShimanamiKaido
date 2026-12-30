@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { NOTES_JA, WORDS } from '../src/core/i18n.ts';
 /** Keys shown only in the regular weight. */
-export const PROSE = new Set(['lead', 'goNote', 'about', 'blurb', 'traits', 'toast', 'note', 'replaces', 'qualityNote', 'paceNote', 'glNote', 'lostNote', 'loadNote', 'load', 'rest', 'saved', 'blocked', 'line', 'hud', 'map', 'hours', 'option', 'first']);
+export const PROSE = new Set(['lead', 'goNote', 'about', 'notices', 'blurb', 'traits', 'toast', 'note', 'replaces', 'qualityNote', 'paceNote', 'glNote', 'lostNote', 'loadNote', 'load', 'rest', 'saved', 'blocked', 'line', 'hud', 'map', 'hours', 'option', 'first']);
 const walk = (o, k, strong) => { if (strong && PROSE.has(k)) return ''; if (typeof o === 'string') return o; if (typeof o === 'function') return o.toString(); return Object.entries(o).map(([q, v]) => walk(v, q, strong)).join(''); };
 /** @returns {{ strong: string, all: string }} */
 export function fontText(root = new URL('../', import.meta.url)) {

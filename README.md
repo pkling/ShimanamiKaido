@@ -86,10 +86,16 @@ Set `SHIMANAMI_RAW` to a folder for source downloads.
 [CLAUDE.md](CLAUDE.md) holds the project's guidance; [docs/DECISIONS.md](docs/DECISIONS.md) records what was decided and why.
 
 ## Credits
-- Elevation: Copernicus DEM GLO-30, © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.
-- Roads, coast, buildings, places: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), via [Overture Maps Foundation](https://overturemaps.org). The baked files in `public/data` are derived from it and carry the same licence.
-- Land cover: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (CC BY 4.0).
+- Elevation (Copernicus DEM GLO-30, modified): produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
+- Roads, coast, buildings, places: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) via [Overture Maps Foundation](https://overturemaps.org). The baked files in `public/data` are derived from it and available under the same licence, the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
+- Land cover: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), modified.
 - Riders' bodies: shaped from the MakeHuman base mesh and targets (CC0).
 - Typefaces: Shippori Mincho and Zen Kaku Gothic New (SIL OFL 1.1).
+- Code: three.js and the meshoptimizer decoder (MIT).
 
 This is a game, not a navigation aid.
+
+## Licence
+The code and models are under the [MIT License](LICENSE). The files in `public/data` and `public/fonts` are not: they keep the terms of
+their sources. Those terms, and the full licence texts, are in [`public/THIRD-PARTY-NOTICES.txt`](public/THIRD-PARTY-NOTICES.txt), which is
+published with the game and linked from *About the map*.

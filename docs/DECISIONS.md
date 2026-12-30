@@ -73,6 +73,11 @@ Newest at the bottom of each section. Status is *accepted* unless noted.
 - **P10. The planner shows which way you ride** (owner's guidance): named start and finish, arrows moving along the ride, a marker pointing
   the right way, and the direction in words. The part of the route you skip is greyed.
   The arrows must drift towards the finish as well as point at it, in both directions; a unit test checks this.
+- **P11. The yellow line on the hill profile can be dragged** to go forward or back along the ride (owner's request). Dragging only previews the
+  place; the rider moves on letting go, behind the loading screen, so no scenery pops in. Only the line itself is a handle, so a stray tap on the
+  hills never moves anyone; Esc calls a drag off. Skipped distance is not counted as ridden, skipped places are not stamped and the clock
+  does not jump. The line stops 60 m short of the finish, so arriving is always ridden. The arrival text claims every bridge only if
+  about the whole distance was ridden.
 
 ## Testing and hosting
 - **T1. Tests run on every PR and push**, and again before each deploy. Pages gets the exact files that were tested.

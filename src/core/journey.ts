@@ -8,6 +8,8 @@ export const ISLANDS: { from: number; en: string; jp: string }[] = [
 export const islandAt = (s: number) => { let r = ISLANDS[0]; for (const i of ISLANDS) if (s >= i.from) r = i; return r; };
 export const progress = (s: number, length: number, d: Direction) => (d === 'south' ? s : length - s) / length;
 export const startOf = (length: number, d: Direction) => (d === 'south' ? 2 : length - 2);
+/** Where along the route a share of the ride (0 to 1, from its start) falls. Stops just short of the finish, so that arriving is always ridden. */
+export const placeAt = (f: number, length: number, d: Direction) => { const p = Math.max(2, Math.min(length - 60, f * length)); return d === 'south' ? p : length - p; };
 /** Next landmark ahead, within a sensible detour of the road. */
 export function nextLandmark(l: Landmark[], s: number, d: Direction) { const a = l.filter((m) => (d === 'south' ? m.s > s + 15 : m.s < s - 15)); return (d === 'south' ? a[0] : a[a.length - 1]) ?? null; }
 export const fmtDist = (m: number, u: 'km' | 'mi') => (u === 'km' ? (m < 950 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`) : m < 300 ? `${Math.round((m * 3.281) / 50) * 50} ft` : `${(m / 1609.34).toFixed(1)} mi`);

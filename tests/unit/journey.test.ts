@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { fmtDist, fmtDuration, fmtSpeed, fmtTime, islandAt, ISLANDS, nextLandmark, progress, startOf } from '../../src/core/journey';
+import { fmtDist, fmtDuration, fmtSpeed, fmtTime, islandAt, ISLANDS, nextLandmark, placeAt, progress, startOf } from '../../src/core/journey';
 import { damp, hash2, mulberry, smoothstep, vnoise, wrapAngle } from '../../src/core/math';
 import { autoQuality, PRESETS } from '../../src/core/quality';
 describe('journey', () => {
   it('visits the islands in their real order', () => expect(ISLANDS.map((i) => i.jp)).toEqual(['向島', '因島', '生口島', '大三島', '伯方島', '大島', '今治']));
   it('names both ends', () => { expect(islandAt(0).en).toBe('Mukaishima'); expect(islandAt(74600).en).toBe('Imabari'); expect(islandAt(-5).en).toBe('Mukaishima'); });
   it('counts progress in both directions', () => { expect(progress(25, 100, 'south')).toBe(0.25); expect(progress(25, 100, 'north')).toBe(0.75); expect(startOf(100, 'south')).toBe(2); expect(startOf(100, 'north')).toBe(98); });
+  it('finds the place for a share of the ride, never past the finish', () => { for (const d of ['south', 'north'] as const) { expect(progress(placeAt(0.25, 74000, d), 74000, d)).toBeCloseTo(0.25); expect(progress(placeAt(-1, 74000, d), 74000, d) * 74000).toBeCloseTo(2); expect(progress(placeAt(2, 74000, d), 74000, d) * 74000).toBeCloseTo(73940); } });
   it('looks ahead for landmarks, whichever way you ride', () => { const l = [100, 200, 300].map((s) => ({ s, en: String(s) })) as never; expect(nextLandmark(l, 150, 'south')?.en).toBe('200'); expect(nextLandmark(l, 150, 'north')?.en).toBe('100'); expect(nextLandmark(l, 50, 'north')).toBeNull(); expect(nextLandmark(l, 400, 'south')).toBeNull(); });
   it('formats', () => { expect(fmtDist(420, 'km')).toBe('420 m'); expect(fmtDist(12340, 'km')).toBe('12.3 km'); expect(fmtDist(16093.4, 'mi')).toBe('10.0 mi'); expect(fmtSpeed(5, 'km')).toBe(18); expect(fmtTime(8.5)).toBe('08:30'); expect(fmtTime(23.999)).toBe('00:00'); expect(fmtDuration(3900)).toBe('1 h 05 min'); });
 });

@@ -7,7 +7,7 @@ const en = {
   lang: 'en' as Lang, title: 'Shimanami Kaidō', language: 'Language',
   town: { south: 'Imabari', north: 'Onomichi' } as Record<Direction, string>,
   load: { islands: 'Laying out the islands', hills: 'Raising the hills', quality: 'Changing picture quality' },
-  hud: { relax: 'Relax', view: 'View', bell: 'Bell', photo: 'Photo', pause: 'Pause', pedal: 'Pedal', brake: 'Brake', openMap: 'Open the map', kmh: 'km/h', mph: 'mph', to: (d: string, t: string) => `${d} to ${t}`, next: (p: string, d: string) => `${p} in ${d}` },
+  hud: { relax: 'Relax', view: 'View', bell: 'Bell', photo: 'Photo', pause: 'Pause', pedal: 'Pedal', brake: 'Brake', openMap: 'Open the map', kmh: 'km/h', mph: 'mph', to: (d: string, t: string) => `${d} to ${t}`, next: (p: string, d: string) => `${p} in ${d}`, seek: 'Place along the ride', at: (p: string, d: string) => `${p}, ${d}` },
   home: {
     lead: (km: number) => `Shimanami Kaidō: ${km} kilometres by bicycle across the Seto Inland Sea, at true scale.`, go: 'Continue the ride', goNote: (at: string, d: string, dir: Direction, bike: string) => `${at}, ${d} in, to ${dir === 'south' ? 'Imabari' : 'Onomichi'} by ${bike.toLowerCase()}`, choose: 'Choose a bike',
     other: (dir: Direction, at: string) => `Continue the ride to ${dir === 'south' ? 'Imabari' : 'Onomichi'}, ${at}`, fresh: 'New ride', stamps: 'Stamp book', settings: 'Settings', about: 'About the map', soundOn: 'Sound on', soundOff: 'Sound off', soundStart: 'Play music',
@@ -26,7 +26,7 @@ const en = {
     time: 'Time of day', flows: 'Moves with the ride', still: 'Stands still', sound: 'Sound', music: 'Music', distances: 'Distances', km: 'Kilometres', mi: 'Miles', sway: 'Camera sway', on: 'On', off: 'Off',
   },
   photo: { save: 'Save picture', back: 'Back to the ride', saved: 'Picture saved to your downloads.' },
-  arrived: { line: (dir: Direction, d: string, t: string) => `${dir === 'south' ? 'Imabari' : 'Onomichi'}. You rode ${d} in ${t}, over every bridge between.`, again: 'Ride back the other way', finish: 'Finish' },
+  arrived: { line: (dir: Direction, d: string, t: string, whole?: boolean) => `${dir === 'south' ? 'Imabari' : 'Onomichi'}. You rode ${d} in ${t}${whole ? ', over every bridge between' : ''}.`, again: 'Ride back the other way', finish: 'Finish' },
   toast: { touch: 'Drag to steer. Hold Pedal to go faster.', keys: 'Pedal with W, steer with A and D, or press Space to relax and look around.', back: 'Welcome back. Picking up where you left off.', relax: 'Relax: the bike keeps its own easy pace.', yours: 'You have the pedals.', cams: ['Behind the rider', 'Through your own eyes', 'Alongside', 'Drifting'] },
   error: { gl: 'This browser can’t draw the islands', glNote: 'The game needs WebGL 2. Try a current version of Chrome, Edge, Firefox or Safari, and check that hardware acceleration is switched on.', lost: 'The graphics driver needs a moment', lostNote: 'Your place is saved. Reload the page to carry on.', load: 'The scenery didn’t load', loadNote: 'Check your connection, then reload the page. Any saved ride is safe.' },
   bikes: {
@@ -50,7 +50,7 @@ const ja: Words = {
   lang: 'ja', title: 'しまなみ海道', language: '言語',
   town: { south: '今治', north: '尾道' },
   load: { islands: '島々を並べています', hills: '山を描いています', quality: '画質を変更しています' },
-  hud: { relax: 'おまかせ', view: '視点', bell: 'ベル', photo: '写真', pause: '休憩', pedal: 'こぐ', brake: 'ブレーキ', openMap: '地図を開く', kmh: 'km/h', mph: 'mph', to: (d, t) => `${t}まで ${d}`, next: (p, d) => `${p}まで ${d}` },
+  hud: { relax: 'おまかせ', view: '視点', bell: 'ベル', photo: '写真', pause: '休憩', pedal: 'こぐ', brake: 'ブレーキ', openMap: '地図を開く', kmh: 'km/h', mph: 'mph', to: (d, t) => `${t}まで ${d}`, next: (p, d) => `${p}まで ${d}`, seek: '旅の現在地', at: (p, d) => `${p}・${d}` },
   home: {
     lead: (km) => `瀬戸内海を自転車で渡る${km}キロ。島も橋も、実物大で。`, go: '続きから走る', goNote: (at, d, dir, bike) => `${at}・${d}走行・${dir === 'south' ? '今治' : '尾道'}行き・${bike}`, choose: '自転車を選ぶ',
     other: (dir, at) => `${dir === 'south' ? '今治' : '尾道'}行きの続き（${at}）`, fresh: '新しい旅', stamps: 'スタンプ帳', settings: '設定', about: 'この地図について', soundOn: '音 オン', soundOff: '音 オフ', soundStart: '音楽を流す',
@@ -69,7 +69,7 @@ const ja: Words = {
     time: '時刻', flows: '走ると進む', still: '止めておく', sound: '効果音と全体の音量', music: '音楽', distances: '距離の単位', km: 'キロメートル', mi: 'マイル', sway: 'カメラの揺れ', on: 'あり', off: 'なし',
   },
   photo: { save: '写真を保存', back: '旅に戻る', saved: '写真をダウンロードに保存しました。' },
-  arrived: { line: (dir, d, t) => `${dir === 'south' ? '今治' : '尾道'}に到着。すべての橋を渡り、${d}を${t}で走りました。`, again: '来た道を戻る', finish: '終わる' },
+  arrived: { line: (dir, d, t, whole) => `${dir === 'south' ? '今治' : '尾道'}に到着。${whole ? 'すべての橋を渡り、' : ''}${d}を${t}で走りました。`, again: '来た道を戻る', finish: '終わる' },
   toast: { touch: 'ドラッグで曲がります。「こぐ」を押し続けると速くなります。', keys: 'Wでこぐ、AとDで曲がる。スペースキーでおまかせ走行、景色をどうぞ。', back: 'おかえりなさい。前回の続きから走ります。', relax: 'おまかせ：自転車が自分のペースで進みます。', yours: 'ここからは自分でこぎます。', cams: ['うしろから', '自分の目線', '横から', 'ただよう視点'] },
   error: { gl: 'このブラウザでは島々を表示できません', glNote: 'このゲームにはWebGL 2が必要です。最新のChrome、Edge、Firefox、Safariで、ハードウェアアクセラレーションが有効になっているかご確認ください。', lost: '画面の描画が止まりました', lostNote: '現在地は保存されています。ページを再読み込みしてください。', load: '景色を読み込めませんでした', loadNote: '接続を確認して、ページを再読み込みしてください。保存した旅は無事です。' },
   bikes: {

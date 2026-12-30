@@ -17,6 +17,9 @@ describe.each(BIKE_IDS)('rider on the %s', (b) => {
       for (const k of [0, 1] as const) { const g = grip[k].getWorldPosition(new THREE.Vector3()).distanceTo(r.joint(k ? 'handR' : 'handL')), f = r.joint(k ? 'footR' : 'footL').distanceTo(r.pedal(k)); if (!i) { hand0[k] = g; foot0[k] = f; } expect(Math.abs(g - hand0[k])).toBeLessThan(0.012); expect(Math.abs(f - foot0[k])).toBeLessThan(0.012); expect(g).toBeLessThan(0.14); }
       const pedal = ['pedalL', 'pedalR'].map((n) => r.root.getObjectByName(n)!.getWorldPosition(new THREE.Vector3())); for (const k of [0, 1] as const) expect(pedal[k].distanceTo(r.pedal(k))).toBeLessThan(1e-3); }
   });
+  it('rolls on its tyres: they touch the road all the way round and never sink into it', () => {
+    const r = make(b), p = new THREE.Vector3(); for (let i = 0; i < 12; i++) { r.update(1 / 60, still); r.root.updateMatrixWorld(true); for (const n of ['wheelF', 'wheelR']) { let low = 1; r.root.getObjectByName(n)!.traverse((o) => { const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined; if (g) for (let k = 0; k < g.attributes.position.count; k++) low = Math.min(low, p.fromBufferAttribute(g.attributes.position, k).applyMatrix4(o.matrixWorld).y); }); expect(low, n).toBeGreaterThan(-0.001); expect(low, n).toBeLessThan(0.004); } }
+  });
   it('moves without a jerk: joints glide from one frame to the next', () => {
     const r = make(b), names = ['shinL', 'shinR', 'footL', 'footR', 'farmL', 'farmR', 'chest', 'head']; let last: THREE.Vector3[] | null = null, dLast: THREE.Vector3[] | null = null; const w = 7.5 / 120;
     for (let i = 0; i < 400; i++) { r.update(1 / 120, { ...still, crank: i * w }); const p = names.map((n) => r.joint(n)); if (last) { const d = p.map((q, k) => q.clone().sub(last![k])); if (dLast && i > 60) d.forEach((q, k) => expect(q.distanceTo(dLast![k]), `${names[k]} at frame ${i}`).toBeLessThan(0.0035)); dLast = d; } last = p; }

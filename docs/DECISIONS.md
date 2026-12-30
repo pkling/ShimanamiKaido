@@ -43,9 +43,13 @@ Newest at the bottom of each section. Status is *accepted* unless noted.
   look like those in a big-budget game, not like crash-test dummies. Each body is posed on its own bicycle, dressed with a cloth
   simulation in that pose, and given a painted face. At runtime the legs follow the pedals, and the chest, head and hair move a little.
 - **A6. A mamachari carries a child seat** (owner's guidance), along with a big front basket, step-through frame, dress guard, ring lock and double stand.
-- **A7. The kids' bike and its rider's outfit are pink** (owner's guidance): frame, flag, helmet, shirt, shorts and rucksack.
+- **A7. The kids' bike and its rider's outfit are pink** (owner's guidance, given twice: the bike too, not only the clothes): frame, flag, helmet, shirt, shorts and rucksack.
 - **A8. Heading and bold faces carry fewer characters than the regular one.** Long texts are only ever set in regular. That is how two
   languages fit in the same font budget; `tools/font-text.mjs` says which text is which, for both the subsetter and the test.
+- **A9. Tyres end where the road begins.** A bike's `R` is its rolling radius: axle height and the outside of the tyre. Tyres used to reach
+  10 to 19 mm further and looked flat. Road bumps move the rider, not the wheels, and side roads dip under the cycle path. Tests check it.
+- **A10. Files from `public/` are requested by content hash** (`?v=`). Pages lets browsers reuse files for ten minutes, and after an update
+  one showed the new pink rider on the old orange bike.
 
 ## Gameplay
 - **P1. Relax mode is the default.** The bike holds an easy pace; pedalling and steering are optional.

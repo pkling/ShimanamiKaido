@@ -10,6 +10,7 @@ Read this first. It holds the owner's guidance (binding) and points to the decis
 - Vehicle choice: **cross bike, e-bike, mamachari, kids' mountain bike**, and a hidden **cargo bike** (shown while Shift is held on the bicycle screen).
 - **Pick up where you left off** next time, using browser-side storage. One *continue* option only. Saves are versioned and must survive every update.
 - **One menu**, for opening the game and for a rest along the way; the bicycle can be changed there **mid-ride**.
+- **One bicycle screen**, for a new ride and mid-ride alike, always showing the bicycle **riding along the shore**.
 - In relax mode the rider **goes round slower riders on the right**, never through them.
 - Top priorities: **geographical accuracy** and **visual quality**, e.g. the stunning views from the bridges.
 - **Riders should look real**, as in a big-budget game: smooth, slightly loose clothes, and stands folded while riding. The mamachari has a child seat; the kids' bike and its rider's outfit are pink.

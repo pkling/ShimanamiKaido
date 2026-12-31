@@ -139,8 +139,10 @@ Newest at the bottom of each section. Status is *accepted* unless noted.
 
 - **P18. The title and the pause screen are one menu** (owner's guidance: the distinction was confusing). It opens with the game and with Esc or *Menu* on the way, always the same, and lies over the ride where it stands. The view of Tatara Bridge
   is its background only when there is no ride to go on with. Its music plays on the way too, and the sea and clouds keep moving while the rider rests. *Save and finish for today* went: the place is always saved, so the tab can simply be closed.
-- **P19. The bicycle can be changed along the way** (owner's guidance). *Change bike* shows the bicycles where the ride stands, at its own time of day, so nothing loads and nobody loses their place. *Back* leaves everything as it was; *Ride on* continues the
-  same ride, with its distance and time, setting off from rest. Unlike on the shore (P16), bicycle and wheels both stand still, and the camera stays over the path, clear of rails, trees and walls. *New ride* plans another ride, as before.
+- **P19. The bicycle can be changed along the way** (owner's guidance). *Ride on* continues the same ride, with its distance, time and weather; another bicycle sets off from rest. *Back* leaves everything as it was.
+- **P20. There is one bicycle screen, and it always shows the bicycle riding along the shore** (owner's guidance: two ways to it were awkward, and the riding view of P16 is the nice one). The menu has one entry, *Change bike or new ride*. Along the way
+  the screen offers both *Ride on* and *New ride*; without a ride to go on with, *Plan the ride*. Showing the bicycles at rest where the ride stood, as P19 first did, was dropped. The price is a short loading screen on the way to the shore and
+  back. *Back* from the planner keeps the bicycle chosen, and loads nothing.
 
 ## Testing and hosting
 - **T1. Tests run on every PR** (see T8), and again before each deploy. Pages gets the exact files that were tested.

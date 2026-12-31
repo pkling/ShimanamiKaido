@@ -4,6 +4,7 @@ export const shared = {
   uSkyLUT: { value: null as THREE.Texture | null }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunColor: { value: new THREE.Color(1, 1, 1) },
   uHaze: { value: new THREE.Vector4(1, 1, 1, 1) }, // rgb: extinction per metre, a: inverse scale height
   uTime: { value: 0 }, uWind: { value: new THREE.Vector2(1, 0.3) }, uNoise: { value: null as THREE.Texture | null }, uCloudShadow: { value: 0.5 }, uCloudOff: { value: new THREE.Vector2() }, uCloudCover: { value: 0.4 }, uNight: { value: 0 },
+  uEye: { value: new THREE.Vector3() }, // the camera, also while shadows are drawn from the sun
   uClose: { value: null as THREE.DepthTexture | null }, uCloseM: { value: new THREE.Matrix4() }, uCloseOn: { value: 0 }, // the rider's own shadow, see close-shadow.ts
   uFar: { value: null as THREE.DepthTexture | null }, uFarM: { value: new THREE.Matrix4() }, uFarOn: { value: 0 }, // bridges' shade in the distance, see far-shadow.ts
 };

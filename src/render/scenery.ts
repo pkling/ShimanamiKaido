@@ -4,10 +4,10 @@ import type { BridgeInfo, Earthworks, Landmark, Scenery as Raw, WorldInfo } from
 import { hash2, mulberry, clamp } from '../core/math';
 import { Course, type Lane } from '../core/lanes';
 import harbour from '../core/sealanes.json';
-import { giveWay } from '../core/plots';
+import { giveWay, level } from '../core/plots';
 import { patch } from './shared';
 import { SIDE_HALF } from './road';
-import { Batch, type Assets } from './assets';
+import { Batch, block, type Assets } from './assets';
 export const bridgeYaw = (u: [number, number]) => Math.atan2(-u[0], u[1]);
 export function deckAt(b: BridgeInfo, t: number) { const L = b.spans.reduce((a, c) => a + c, 0), q = (t - b.A) / L; return b.z0 * (1 - q) * (1 - 2 * q) + 4 * b.zm * q * (1 - q) + b.z1 * q * (2 * q - 1); }
 interface Boat { o: THREE.Object3D; course: Course; wake: THREE.Mesh; size: number }
@@ -53,11 +53,18 @@ export class Scenery {
     for (const p of this.placed) if (Math.hypot(p.x - cam.x, p.z - cam.z) < (REACH[p.node] ?? 450)) this.batches.get(p.node)!.add(p.x, p.y, p.z, p.yaw, p.scale); for (const b of this.batches.values()) b.commit();
   }
   private put(model: string, node: string, x: number, z: number, yaw = 0, scale = 1, y?: number) { const o = this.A.models.get(model)!.getObjectByName(node)!.clone(true); const w = new THREE.Group(); w.add(o); w.position.set(x, y ?? this.E.height(x, z), z); w.rotation.y = yaw; w.scale.setScalar(scale); w.traverse((q) => { if ((q as THREE.Mesh).isMesh) q.castShadow = q.receiveShadow = true; }); this.group.add(w); w.updateMatrixWorld(true); return w; }
+  /** Set a landmark on a footing that reaches the ground under every corner, as the generic buildings have. */
+  private found(w: THREE.Group) {
+    const b = new THREE.Box3(), v = new THREE.Vector3(), s = w.scale.x, o = w.children[0]; let mat: THREE.Material | undefined;
+    o.traverse((q) => { const m = q as THREE.Mesh; if (!m.isMesh) return; const p = m.geometry.attributes.position, k = m.material as THREE.Material; if (k.name === 'stone' || !mat) mat = k; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); w.worldToLocal(v); if (v.y < 0.3) b.expandByPoint(v); } });
+    const c = b.getCenter(new THREE.Vector3()), r = w.rotation.y, W = (b.max.x - b.min.x) * s, D = (b.max.z - b.min.z) * s, x = w.position.x + (c.x * Math.cos(r) + c.z * Math.sin(r)) * s, z = w.position.z + (c.z * Math.cos(r) - c.x * Math.sin(r)) * s, g = level(this.E, x, z, r, W, D), top = g.floor + b.min.y * s + 0.04;
+    w.position.y = g.floor; const f = new THREE.Mesh(block(W + 0.1, top - g.foot, D + 0.1), mat); f.name = 'footing'; f.position.set(x, (top + g.foot) / 2, z); f.rotation.y = r; f.castShadow = f.receiveShadow = true; this.group.add(f); w.updateMatrixWorld(true); f.updateMatrixWorld(true);
+  }
   /** A spot beside the route, `off` metres to one side, facing the road. Picks the drier, flatter side. */
   private beside(s: number, off: number, side = 0) { const p = this.E.route.at(s); const f = (sd: number) => { const x = p.x - p.tz * off * sd, z = p.z + p.tx * off * sd; return { x, z, sd, sh: this.E.terrain.shore(x, z), dh: Math.abs(this.E.terrain.natural(x, z) - p.h) }; }; let q = f(side || 1); if (!side) { const o = f(-1), sc = (a: typeof q) => (a.sh < 6 ? 99 : 0) + a.dh; if (sc(o) < sc(q)) q = o; } return { x: q.x, z: q.z, yaw: Math.atan2(q.x - p.x, q.z - p.z) + Math.PI, ok: q.sh > 5 && q.dh < 7 }; }
   private landmarks(S: Raw) {
     const L: Landmark[] = this.W.landmarks, at = (n: string) => L.find((l) => l.en.includes(n))!, node: Record<string, [string, number]> = { 'Senk': ['temple_red', 1.1], 'Kōsan-ji': ['temple_red', 1.35], 'Pagoda': ['pagoda', 1], 'Suigun Castle': ['castle', 1.1], 'Murakami Kaizoku': ['castle', 0.9], 'Ōyamazumi': ['temple', 1.4], 'Imabari Station': ['station', 1.3] };
-    for (const [k, [n, s]] of Object.entries(node)) { const l = at(k), p = this.E.route.at(l.s), z = -l.y; let x = l.x, zz = z; const d = Math.hypot(x - p.x, z - p.z); if (d < 22) { const b = this.beside(l.s, 26); x = b.x; zz = b.z; } this.put('landmarks', n, x, zz, Math.atan2(p.x - x, p.z - zz), s); giveWay(S, x, zz, ROOM[n] ?? 0); }
+    for (const [k, [n, s]] of Object.entries(node)) { const l = at(k), p = this.E.route.at(l.s), z = -l.y; let x = l.x, zz = z; const d = Math.hypot(x - p.x, z - p.z); if (d < 22) { const b = this.beside(l.s, 26); x = b.x; zz = b.z; } this.found(this.put('landmarks', n, x, zz, Math.atan2(p.x - x, p.z - zz), s)); giveWay(S, x, zz, ROOM[n] ?? 0); }
     const ms = at("Cyclists' Sanctuary").s, mon = [0, 8, -8, 16, -16].flatMap((o) => [0, 1, -1].map((sd) => this.beside(ms + o, 8, sd))).find((b) => b.ok && this.free(b.x, b.z, 2.4)) ?? this.beside(ms, 8, 0); this.put('landmarks', 'monument', mon.x, mon.z, mon.yaw);
     for (const k of ['Shirataki', 'Hiraki', 'Kirōsan']) { const l = at(k); this.put('landmarks', 'viewdeck', l.x, -l.y, 0.4, 1.3); }
     const tr = at('Ōyamazumi'); this.put('landmarks', 'torii', tr.x + 60, -tr.y, Math.PI / 2, 1.5);

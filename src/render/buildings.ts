@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import type { Earthworks, Scenery } from '../core/geo';
 import { hash2 } from '../core/math';
-import { DIM, footprint, HIDDEN, kindOf, TYPES } from '../core/plots';
-import { Batch, type Assets } from './assets';
+import { DIM, footprint, HIDDEN, kindOf, stand, TYPES } from '../core/plots';
+import { Batch, block, type Assets } from './assets';
 import { patch } from './shared';
 /** Boards, corrugated sheet and roof tiles, drawn in the shader so that large walls are never bare. */
 function dress(name: string, m: THREE.Material, kind: string) {
@@ -22,20 +22,24 @@ function dress(name: string, m: THREE.Material, kind: string) {
         diffuseColor.rgb=k; }`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(gRib!=0.) normal=normalize(normal+(viewMatrix*vec4(normalize(cross(inverseTransformDirection(normal,viewMatrix),vec3(0.,1.,.001))+1e-5),0.)).xyz*gRib*.28);');
   });
 }
+/** Footings are drawn this far, m. Beyond it they are smaller than a pixel. */
+const FOOTINGS = 1500;
 /** Every mapped footprint near the route, dressed as a plausible Japanese building of that size. */
 export class Buildings {
-  readonly group = new THREE.Group(); private near: Batch[]; private far: Batch[]; private y: Float32Array; private kind: Uint8Array; private grid = new Map<number, number[]>(); private last = new THREE.Vector3(1e9, 0, 0);
+  readonly group = new THREE.Group(); private near: Batch[]; private far: Batch[]; private footing: Batch; private y: Float32Array; private foot: Float32Array; private kind: Uint8Array; private grid = new Map<number, number[]>(); private last = new THREE.Vector3(1e9, 0, 0);
   constructor(A: Assets, private S: Scenery, private E: Earthworks, private q: { near: number; far: number }) {
-    this.y = new Float32Array(S.n).fill(NaN); this.kind = new Uint8Array(S.n); for (let i = 0; i < S.n; i++) { this.kind[i] = kindOf(S, i); const k = Math.floor(S.bx[i] / 512) * 4096 + Math.floor(S.bz[i] / 512); const g = this.grid.get(k); if (g) g.push(i); else this.grid.set(k, [i]); }
+    this.y = new Float32Array(S.n).fill(NaN); this.foot = new Float32Array(S.n); this.kind = new Uint8Array(S.n); for (let i = 0; i < S.n; i++) { this.kind[i] = kindOf(S, i); const k = Math.floor(S.bx[i] / 512) * 4096 + Math.floor(S.bz[i] / 512); const g = this.grid.get(k); if (g) g.push(i); else this.grid.set(k, [i]); }
     this.near = TYPES.map((t) => new Batch(A.parts('houses', `house_${t}`).map((p) => ({ geo: p.geo, mat: dress(p.mat.name, p.mat, t) })), 700, this.group, { cast: true, color: true })); this.far = TYPES.map((t) => new Batch(A.parts('houses', `far_${t}`), t === 'd' ? 3000 : 14000, this.group, { color: true, receive: false }));
+    const conc = A.parts('houses', 'house_b').find((p) => p.mat.name === 'conc')!.mat; this.footing = new Batch([{ geo: block(1, 1, 1).translate(0, 0.5, 0), mat: dress('conc', conc, 'footing') }], 8000, this.group, { cast: true, color: true });
   }
   update(c: THREE.Vector3) {
-    if (c.distanceTo(this.last) < 40) return; this.last.copy(c); for (const b of [...this.near, ...this.far]) b.reset(); const S = this.S, { near, far } = this.q, R = Math.ceil(far / 512), cx = Math.floor(c.x / 512), cz = Math.floor(c.z / 512);
+    if (c.distanceTo(this.last) < 40) return; this.last.copy(c); for (const b of [...this.near, ...this.far, this.footing]) b.reset(); const S = this.S, { near, far } = this.q, R = Math.ceil(far / 512), cx = Math.floor(c.x / 512), cz = Math.floor(c.z / 512);
     for (let r = 0; r <= R; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b += Math.abs(a) === r ? 1 : 2 * r || 1) for (const i of this.grid.get((cx + a) * 4096 + cz + b) ?? []) {
       const d = Math.hypot(S.bx[i] - c.x, S.bz[i] - c.z); if (d > far || S.type[i] === HIDDEN) continue; if (d > 2600 && S.bw[i] * S.bd[i] < 110 && hash2(i, 5) > 0.55) continue; const k = this.kind[i], D = DIM[TYPES[k]]; let rot = (S.rot[i] / 255) * Math.PI; if (hash2(i, 9) > 0.5) rot += Math.PI;
-      if (Number.isNaN(this.y[i])) this.y[i] = d < near * 1.6 ? this.E.height(S.bx[i], S.bz[i]) : NaN; const y = Number.isNaN(this.y[i]) ? this.E.terrain.natural(S.bx[i], S.bz[i]) : this.y[i];
-      const [bw, bd] = footprint(S, i, k), sx = bw / D[0], sz = bd / D[1], sy = Math.max(S.bh[i] / 4, 2.4) / D[2], h = hash2(i, 31), t = 0.80 + h * 0.3, w = (hash2(i, 77) - 0.5) * 0.10; (d < near ? this.near : this.far)[k].add(S.bx[i], Math.max(y, 0.8) - 0.15, S.bz[i], rot, sx, sy, sz, t + w, t, t - w);
+      if (Number.isNaN(this.y[i])) { const g = stand(S, i, this.E); this.y[i] = g.floor; this.foot[i] = g.foot; } const y = this.y[i];
+      const [bw, bd] = footprint(S, i, k), sx = bw / D[0], sz = bd / D[1], sy = Math.max(S.bh[i] / 4, 2.4) / D[2], h = hash2(i, 31), t = 0.80 + h * 0.3, w = (hash2(i, 77) - 0.5) * 0.10; (d < near ? this.near : this.far)[k].add(S.bx[i], y, S.bz[i], rot, sx, sy, sz, t + w, t, t - w);
+      if (d < FOOTINGS) this.footing.add(S.bx[i], this.foot[i], S.bz[i], rot, bw + 0.12, y + 0.06 - this.foot[i], bd + 0.12, t * 0.74, t * 0.73, t * 0.7); // on a slope it shows as the low retaining wall that houses there stand on
     }
-    for (const b of [...this.near, ...this.far]) b.commit();
+    for (const b of [...this.near, ...this.far, this.footing]) b.commit();
   }
 }

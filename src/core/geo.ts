@@ -84,10 +84,14 @@ export class Terrain {
 /** Fast nearest-point lookups on the route, and the cut-and-fill they impose on the ground. */
 export class Earthworks {
   private cells = new Map<number, number[]>(); private C = 48;
-  constructor(readonly route: Route, readonly terrain: Terrain) { for (let i = 0; i < route.n; i++) { const k = this.key(route.x[i], route.z[i]); let a = this.cells.get(k); if (!a) this.cells.set(k, (a = [])); a.push(i); } }
+  private wide = new Map<number, number[]>(); // expressway segments
+  constructor(readonly route: Route, readonly terrain: Terrain, private motorways: Lines | null = null) {
+    const put = (m: Map<number, number[]>, x: number, z: number, i: number) => { const k = this.key(x, z), a = m.get(k); if (!a) m.set(k, [i]); else if (a[a.length - 1] !== i) a.push(i); }; for (let i = 0; i < route.n; i++) put(this.cells, route.x[i], route.z[i], i);
+    if (motorways) { const [X, , Z] = motorways.xyz; for (let k = 0; k < motorways.count; k++) for (let i = motorways.start[k]; i < motorways.start[k + 1] - 1; i++) { put(this.wide, X[i], Z[i], i); put(this.wide, X[i + 1], Z[i + 1], i); } }
+  }
   private key(x: number, z: number) { return Math.floor(x / this.C) * 100003 + Math.floor(z / this.C); }
   /** Is any part of the route within one cell (48 m) of this box? */
-  touches(x0: number, z0: number, x1: number, z1: number) { for (let a = Math.floor(x0 / this.C) - 1; a <= Math.floor(x1 / this.C) + 1; a++) for (let b = Math.floor(z0 / this.C) - 1; b <= Math.floor(z1 / this.C) + 1; b++) if (this.cells.has(a * 100003 + b)) return true; return false; }
+  touches(x0: number, z0: number, x1: number, z1: number) { for (let a = Math.floor(x0 / this.C) - 1; a <= Math.floor(x1 / this.C) + 1; a++) for (let b = Math.floor(z0 / this.C) - 1; b <= Math.floor(z1 / this.C) + 1; b++) if (this.cells.has(a * 100003 + b) || this.wide.has(a * 100003 + b)) return true; return false; }
   /** Nearest route segments; `ground` skips bridges. Returns squared distance Infinity when nothing is close. */
   nearest(x: number, z: number, wantGround: boolean) {
     const R = this.route, a = Math.floor(x / this.C), b = Math.floor(z / this.C); let bd = Infinity, bi = -1, bt = 0;
@@ -101,11 +105,22 @@ export class Earthworks {
     }
     return { d2: bd, i: bi, h: bi < 0 ? 0 : lerp(R.h[bi], R.h[bi + 1], bt) };
   }
+  /** Ground beside an expressway: hillsides are cut back to its level, low banks filled up to it. Beyond a tunnel mouth the hill stays whole. */
+  private benched(h: number, x: number, z: number) {
+    const L = this.motorways!, [X, Y, Z] = L.xyz, a = Math.floor(x / this.C), b = Math.floor(z / this.C); let cut = Infinity, fill = -Infinity;
+    for (let p = a - 1; p <= a + 1; p++) for (let q = b - 1; q <= b + 1; q++) for (const i of this.wide.get(p * 100003 + q) ?? []) {
+      const dx = X[i + 1] - X[i], dz = Z[i + 1] - Z[i], u = ((x - X[i]) * dx + (z - Z[i]) * dz) / (dx * dx + dz * dz || 1), t = clamp(u, 0, 1), d = Math.hypot(x - X[i] - dx * t, z - Z[i] - dz * t); if (d > 48) continue;
+      if (u !== t) { const k = this.lineAt(i); if ((u < 0 && L.cls[k] & 2 && i === L.start[k]) || (u > 1 && L.cls[k] & 4 && i === L.start[k + 1] - 2)) continue; } // inside the tunnel
+      const y = lerp(Y[i], Y[i + 1], t) - 0.3, out = Math.max(d - 7.5, 0); cut = Math.min(cut, y + out * 1.1); const gap = y - h; if (gap > 0 && gap < 5) fill = Math.max(fill, lerp(y - out * 0.6, h, smoothstep(2.6, 5, gap)));
+    }
+    return Math.min(Math.max(h, fill), cut);
+  }
+  private lineAt(i: number) { const s = this.motorways!.start; let a = 0, b = s.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (s[m] <= i) a = m; else b = m; } return a; }
   /** Surface of a side road: a little above the ground, but just under the cycle path where the two meet, so that wheels stay in sight. */
   paving(x: number, z: number) { return this.height(x, z, true, 0.2) + 0.16; }
   /** `under`: how far below the route the ground beside it is levelled. */
   height(x: number, z: number, near = true, under = 0.12) {
-    let h = this.terrain.natural(x, z); if (!near) return h;
+    let h = this.terrain.natural(x, z); if (!near) return h; if (this.wide.size) h = this.benched(h, x, z);
     const g = this.nearest(x, z, true);
     if (g.d2 < 2304) { const d = Math.sqrt(g.d2), half = this.route.path[g.i] ? 2.6 : 4.4, dh = Math.abs(h - g.h), w = clamp(3 + dh * 1.7, 5, 40); h = lerp(g.h - under, h, smoothstep(half, half + w, d)); }
     const v = this.nearest(x, z, false);

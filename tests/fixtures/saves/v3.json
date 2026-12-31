@@ -1,0 +1,47 @@
+{
+ "version": 3,
+ "route": 74144,
+ "current": "north",
+ "rides": {
+  "north": {
+   "dir": "north",
+   "bike": "mamachari",
+   "s": 36200.5,
+   "hour": 14.5,
+   "weather": "haze",
+   "odo": 12345.6,
+   "seconds": 4321,
+   "updated": 1767000000000,
+   "finished": false
+  },
+  "south": {
+   "dir": "south",
+   "bike": "kids",
+   "s": 61000,
+   "hour": 14.5,
+   "weather": "haze",
+   "odo": 12345.6,
+   "seconds": 4321,
+   "updated": 1766000000000,
+   "finished": false
+  }
+ },
+ "stamps": {
+  "Innoshima Bridge": 1767000000001,
+  "Tatara Bridge": 1767000000002
+ },
+ "totalKm": 12.3456,
+ "settings": {
+  "quality": "medium",
+  "volume": 0.4,
+  "flow": false,
+  "pace": 2,
+  "units": "mi",
+  "reducedMotion": true,
+  "hud": true,
+  "camera": 2,
+  "music": 0.25,
+  "lang": "ja",
+  "muted": true
+ }
+}

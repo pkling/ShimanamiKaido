@@ -8,13 +8,14 @@ The following parts are not, and keep their own terms.
 Map data
 ==============================================================================
 
-The files in public/data (data/ on the site) are made from the sources below.
+The files in public/data (data/ on the site), and the ships' lanes and yards in
+src/core/sealanes.json (built into the script), are made from the sources below.
 They are not under the MIT License; the terms of their sources apply.
 
 Roads, coast, buildings and places
   © OpenStreetMap contributors, via Overture Maps Foundation.
   https://www.openstreetmap.org/copyright   https://overturemaps.org
-  The database derived from it, in public/data, is available under the
+  The database derived from it, in those files, is available under the
   Open Database License (ODbL) 1.0:
   https://opendatacommons.org/licenses/odbl/1-0/
 

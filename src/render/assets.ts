@@ -9,10 +9,10 @@ export interface Part { geo: THREE.BufferGeometry; mat: THREE.Material }
 /** Garments that keep the body's texture layout, so a cloth pattern runs true over them. */
 const CLOTH = new Set(['jersey', 'jersey_trim', 'shorts', 'polo', 'trousers', 'sock', 'glove']);
 let cloth: THREE.DataTexture | undefined;
-/** Tiling normal map for clothes: soft crumples with a fine weave on top. */
+/** Tiling normal map for clothes: a fine, even weave. The hang of the cloth is in the model. */
 function weave() {
   if (cloth) return cloth; const n = 256, h = new Float32Array(n * n), T = Math.PI * 2;
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const u = x / n, v = y / n, a = Math.sin(T * (u + 2 * v) + 1.3 * Math.sin(T * (v - u)) + 0.7), b = Math.sin(T * (3 * u - v) + 1.7 * Math.sin(T * (2 * v + u) + 1.1)), c = Math.sin(T * (2 * u + 5 * v) + 1.5 * Math.sin(T * (3 * u - 2 * v))); h[y * n + x] = 5 * (1 - Math.abs(a)) ** 2 + 3.2 * (1 - Math.abs(b)) ** 2 + 1.5 * (1 - Math.abs(c)) ** 2 + 0.16 * (Math.sin(T * u * 64) * Math.sin(T * v * 64)); }
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) h[y * n + x] = 0.16 * Math.sin((T * x * 64) / n) * Math.sin((T * y * 64) / n);
   const d = new Uint8Array(n * n * 4), at = (x: number, y: number) => h[((y + n) % n) * n + ((x + n) % n)];
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const dx = at(x - 1, y) - at(x + 1, y), dy = at(x, y - 1) - at(x, y + 1), l = Math.hypot(dx, dy, 1), i = (y * n + x) * 4; d[i] = 127.5 + (127.5 * dx) / l; d[i + 1] = 127.5 + (127.5 * dy) / l; d[i + 2] = 127.5 + 127.5 / l; d[i + 3] = 255; }
   cloth = new THREE.DataTexture(d, n, n); cloth.wrapS = cloth.wrapT = THREE.RepeatWrapping; cloth.repeat.set(6, 6); cloth.magFilter = THREE.LinearFilter; cloth.minFilter = THREE.LinearMipmapLinearFilter; cloth.generateMipmaps = true; cloth.anisotropy = 8; cloth.needsUpdate = true; return cloth;
@@ -23,11 +23,15 @@ export class Assets {
   private tick() { this.done++; this.onProgress(this.done / this.total); }
   async texture(path: string, srgb = true) { this.total++; const t = await new THREE.TextureLoader().loadAsync(url(path)); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; this.tick(); return t; }
   async load(name: string) {
-    const hit = this.models.get(name); if (hit) return hit; this.total++; const skin = name.startsWith('rider_') ? await this.texture(`textures/face_${name.slice(6)}.webp`) : null; if (skin) skin.flipY = false; const g = (await this.gl.loadAsync(url(`models/${name}.glb`))).scene; g.updateMatrixWorld(true);
+    const hit = this.models.get(name); if (hit) return hit; this.total++; const skin = name.startsWith('rider_') ? await this.texture(`textures/face_${name.slice(6)}.webp`) : null; if (skin) skin.flipY = false; this.adopt(name, (await this.gl.loadAsync(url(`models/${name}.glb`))).scene, skin); this.tick(); return this.models.get(name)!;
+  }
+  /** Take in a parsed model. Apart from loading, so that tests can furnish the world from disk. */
+  adopt(name: string, g: THREE.Group, skin: THREE.Texture | null = null) {
+    g.updateMatrixWorld(true);
     // one shared material per Blender material name, so draw state and tweaks stay consistent
     g.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const src = m.material as THREE.MeshStandardMaterial, vc = !!m.geometry.attributes.color, k = src.name + (vc ? '|c' : '') + '|' + src.color.getHexString() + (src.name === 'face' ? name : ''); let t = this.mats.get(k); if (!t) { t = new THREE.MeshStandardMaterial({ name: src.name, color: src.color, roughness: src.roughness, metalness: src.metalness, emissive: src.emissive, emissiveIntensity: 1, vertexColors: vc }); if (skin && src.name === 'face') t.map = skin; if (src.name === 'rubber') { t.polygonOffset = true; t.polygonOffsetFactor = -4; t.polygonOffsetUnits = -8; } // the road is drawn with an offset too; keep tyres on top of it
       if (CLOTH.has(src.name)) { t.normalMap = weave(); t.normalScale.set(0.34, 0.34); } this.mats.set(k, t); } m.material = t; });
-    this.models.set(name, g); this.tick(); return g;
+    this.models.set(name, g);
   }
   material(name: string) { return [...this.mats.values()].filter((m) => m.name === name); }
   /** Flatten a named node into float geometry per material, ready for instancing. */

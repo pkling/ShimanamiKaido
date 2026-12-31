@@ -5,6 +5,7 @@ export const shared = {
   uHaze: { value: new THREE.Vector4(1, 1, 1, 1) }, // rgb: extinction per metre, a: inverse scale height
   uTime: { value: 0 }, uWind: { value: new THREE.Vector2(1, 0.3) }, uNoise: { value: null as THREE.Texture | null }, uCloudShadow: { value: 0.5 }, uCloudOff: { value: new THREE.Vector2() }, uCloudCover: { value: 0.4 }, uNight: { value: 0 },
   uClose: { value: null as THREE.DepthTexture | null }, uCloseM: { value: new THREE.Matrix4() }, uCloseOn: { value: 0 }, // the rider's own shadow, see close-shadow.ts
+  uFar: { value: null as THREE.DepthTexture | null }, uFarM: { value: new THREE.Matrix4() }, uFarOn: { value: 0 }, // bridges' shade in the distance, see far-shadow.ts
 };
 export type Shared = typeof shared;
 
@@ -39,6 +40,13 @@ float closeShadow(vec3 rel, vec3 n){
   float r=.0022+.0045*max(p.z-.5,0.), z=min(p.z-.002,.9999), a=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2831853, s=0.;
   for(int i=0;i<12;i++){ float q=sqrt((float(i)+.5)/12.)*r, t=float(i)*2.3999632+a; s+=texture(uClose,vec3(p.xy+vec2(cos(t),sin(t))*q,z)); }
   return mix(s/12.,1.,smoothstep(12.,30.,p.z));
+}
+/** How far out in the sun's shadow map a point is: 0 well inside, 1 beyond its edge, where the distant shade takes over. */
+float shadowEdge(vec4 c){ vec2 e=abs(c.xy/c.w-.5)*2.; return smoothstep(.72,.98,max(e.x,e.y)); }
+uniform sampler2DShadow uFar; uniform mat4 uFarM; uniform float uFarOn;
+float farShadow(vec3 rel, vec3 n, float w){
+  if(uFarOn*w<.01) return 1.; vec3 p=(uFarM*vec4(rel+n*.35,1.)).xyz; vec2 q=abs(p.xy-.5)*2.; float m=max(q.x,q.y); if(m>=1.||p.z<=0.||p.z>=1.) return 1.;
+  float z=p.z-.0007, r=1./float(textureSize(uFar,0).x), s=0.; for(int i=0;i<4;i++) s+=texture(uFar,vec3(p.xy+(vec2(float(i&1),float(i>>1))-.5)*r,z)); return mix(1.,s*.25,w*(1.-smoothstep(.85,1.,m)));
 }`;
 let installed = false;
 export function installChunks() {
@@ -47,7 +55,9 @@ export function installChunks() {
   C.fog_vertex = '#ifdef USE_FOG\n vRel = transpose(mat3(viewMatrix))*mvPosition.xyz;\n#endif';
   C.fog_pars_fragment = `#ifdef USE_FOG\n varying vec3 vRel;\n uniform float uNight;\n ${SKY_GLSL}\n ${NOISE_GLSL}\n ${CLOSE_GLSL}\n#endif`;
   C.fog_fragment = '#ifdef USE_FOG\n gl_FragColor.rgb = aerial(gl_FragColor.rgb, vRel, cameraPosition.y);\n#endif';
-  C.lights_fragment_begin = C.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n#ifdef USE_FOG\n directLight.color *= cloudShadowAt(vRel+cameraPosition)*closeShadow(vRel,transpose(mat3(viewMatrix))*geometryNormal);\n#endif');
+  const own = /directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap\[ i \].*?vDirectionalShadowCoord\[ i \] \)) : 1\.0;/; if (!own.test(C.lights_fragment_begin)) throw new Error('three.js changed how it shades'); // the near map fades out at its edge instead of ending
+  C.lights_fragment_begin = C.lights_fragment_begin.replace(own, '\n#ifdef USE_FOG\n directLight.color *= mix($1 : 1.0, 1.0, shadowEdge(vDirectionalShadowCoord[ i ]))*farShadow(vRel,transpose(mat3(viewMatrix))*geometryNormal,shadowEdge(vDirectionalShadowCoord[ i ]));\n#else\n directLight.color *= $1 : 1.0;\n#endif\n')
+    .replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n#ifdef USE_FOG\n directLight.color *= cloudShadowAt(vRel+cameraPosition)*closeShadow(vRel,transpose(mat3(viewMatrix))*geometryNormal);\n#endif');
   // every built-in material picks the shared uniforms up without further ceremony
   THREE.Material.prototype.onBeforeCompile = function (s) { Object.assign(s.uniforms, shared); };
 }

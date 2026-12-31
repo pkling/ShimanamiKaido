@@ -36,13 +36,13 @@ npm run build      # static site in dist/
 | Command | Checks |
 |---|---|
 | `npm run lint`, `npm run typecheck` | code |
-| `npm run test:unit` | physics, saves and migrations, formatting, quality tiers, both languages, the music's scales and tuning |
-| `npm run test:data` | route, bridges against published figures, landmarks, terrain; rides all 74 km with every bike in both directions; nothing stands in the path |
-| `npm run test:assets` | glTF validity, rigs, riders' reach to pedals and grips, triangle budgets, bridge lengths, Japanese glyph coverage |
+| `npm run test:unit` | physics, overtaking, saves and upgrades from every earlier version, bridge shadows, formatting, quality tiers, both languages, the music's scales and tuning |
+| `npm run test:data` | route, bridges against published figures, landmarks, terrain; rides all 74 km with every bike in both directions; every bridge entrance; ships at sea; nothing stands in the path |
+| `npm run test:assets` | glTF validity, rigs, riders' reach to pedals and grips, folded stands, triangle budgets, bridge lengths, Japanese glyph coverage |
 | `npm run test:budget` | download size of the built site |
-| `npm run test:e2e` | the built game in Chromium, served under a sub-path like GitHub Pages: every bike and direction, resume, settings, languages, planner, music, phone layout, 13 views |
+| `npm run test:e2e` | the built game in Chromium, served under a sub-path like GitHub Pages: every bike and direction, overtaking, resume, updates from old saves, settings, languages, planner, music, phone layout, 13 views |
 
-Every pull request and push runs all of it. The view tests can only tell that a picture is *broken*; the
+Every pull request runs all of it, and so does every deploy. For a branch without a pull request, start the CI workflow by hand. The view tests can only tell that a picture is *broken*; the
 pictures are attached to each run (`views-and-report-*`) so that a person can judge how it looks.
 
 ## Hosting
@@ -73,11 +73,13 @@ Set `SHIMANAMI_RAW` to a folder for source downloads.
    `dem_n33.tif`, `dem_n34.tif` (`w` = E132), and the ESA WorldCover 2021 v200 tile from `esa-worldcover`, saved as `wc.tif`.
 2. `tools/geo/fetch_overture.py <theme> <type> <out.parquet>` for each Overture type used.
 3. In `tools/geo`: `route.py`, then `bake_terrain.py`, then `bake_vector.py`. The output is byte-for-byte reproducible.
-4. `tools/blender/{bridges,bikes,rider,foliage_tex,plants,props}.py` write to `build/models`; `npm run models` compresses them.
+   `motorways.py` and `lanes.py` can also be run alone: the first replaces only the expressway in `scenery.bin`, the second writes
+   `src/core/sealanes.json` from the baked data. Run `lanes.py` after any change to the terrain or the route.
+4. `tools/blender/{bridges,bikes,rider,foliage_tex,plants,props,street}.py` write to `build/models`; `npm run models` compresses them.
    `rider.py` needs a checkout of [makehuman](https://github.com/makehumancommunity/makehuman) at `$MAKEHUMAN` and of
    [mpfb2](https://github.com/makehumancommunity/mpfb2) at `$MPFB` (by default side by side in `~/makehumancommunity`), and the bikes
    built first. Then `python tools/blender/rider.py cross ebike mamachari kids`; `FAST=1` skips the cloth simulation.
-   `tools/geo/underpass.py` has already been applied to `route.bin`: run it only after a fresh `route.py`.
+   `tools/geo/underpass.py` (underpasses and bridge joints) has already been applied to `route.bin`: run it only after a fresh `route.py`.
 5. `tools/make-fonts.py` after adding Japanese text (a test tells you when a character is missing).
 
 `node tools/shoot.mjs out tatara:s=35900,hour=9.5` takes screenshots from a running `npm run preview`.
@@ -87,7 +89,7 @@ Set `SHIMANAMI_RAW` to a folder for source downloads.
 
 ## Credits
 - Elevation (Copernicus DEM GLO-30, modified): produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
-- Roads, coast, buildings, places: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) via [Overture Maps Foundation](https://overturemaps.org). The baked files in `public/data` are derived from it and available under the same licence, the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
+- Roads, coast, buildings, places: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) via [Overture Maps Foundation](https://overturemaps.org). The baked files in `public/data`, and `src/core/sealanes.json`, are derived from it and available under the same licence, the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
 - Land cover: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), modified.
 - Riders' bodies: shaped from the MakeHuman base mesh and targets (CC0).
 - Typefaces: Shippori Mincho and Zen Kaku Gothic New (SIL OFL 1.1).
@@ -96,6 +98,6 @@ Set `SHIMANAMI_RAW` to a folder for source downloads.
 This is a game, not a navigation aid.
 
 ## Licence
-The code and models are under the [MIT License](LICENSE). The files in `public/data` and `public/fonts` are not: they keep the terms of
+The code and models are under the [MIT License](LICENSE). The files in `public/data` and `public/fonts`, and `src/core/sealanes.json`, are not: they keep the terms of
 their sources. Those terms, and the full licence texts, are in [`public/THIRD-PARTY-NOTICES.txt`](public/THIRD-PARTY-NOTICES.txt), which is
 published with the game and linked from *About the map*.

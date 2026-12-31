@@ -115,7 +115,7 @@ def build(name, p):
             a = math.radians(38); o = rear + Vector((0, C(a), S(a))) * (R - tw); u = Vector((0, C(a), S(a)))            # ring lock on the seat stays
             fr.tube([o + Vector((C(t) * .046, 0, 0)) + u * (S(t) * .05) for t in np.linspace(-.5, math.pi + .5, 14)], .009, blk, n=8); fr.box(o + Vector((.05, 0, 0)), (.022, .03, .06), blk, rx=a - math.pi / 2)
             a = math.radians(205); o = rear + Vector((0, C(a), S(a))) * (R + .018); fr.box(o + Vector((0, .002, -.045)), (.056, .004, .10), black, rx=-.12)
-        fr.tube([(-.05, bb.y - .06, bb.z), (-.13, bb.y - .2, .02)], .008, blk, n=6) if k == "ebike" else None
+        if k == "ebike": fr.box((-.076, rear.y + .085, rear.z - .012), (.018, .05, .028), blk); fr.tube([(-.086, rear.y + .085, rear.z - .012), (-.092, rear.y - .06, rear.z + .004), (-.094, rear.y - .20, rear.z + .030)], .0075, blk, n=8); fr.box((-.096, rear.y - .205, rear.z + .034), (.022, .034, .014), blk)    # side stand, kicked up along the wheel
     else:
         fr.lathe([(0, -.006), (.022, -.004), (.022, .006), (0, .008)], red, at=clamp + sd * .05 + Vector((0, -.03, 0)), axis="Y", n=12)
     if k == "ebike":                                           # down-tube battery and mid motor

@@ -171,3 +171,5 @@ Newest at the bottom of each section. Status is *accepted* unless noted.
 - **T9. The game lives at shimanami-kaido.pkling.ca** (owner's guidance), still on GitHub Pages. The domain is a Pages setting plus a DNS record; no `CNAME` file, which Pages ignores when a workflow deploys. The browser tests keep
   their sub-path server (T2): what works there also works at the root of a domain, and forks still need it. Browsers keep saves per address, so rides saved at the old address do not
   carry over. The owner accepted that for this one move; saves still survive every update (P14).
+- **T10. The test of the rider's view (R13) runs at fixed moments.** Riders start at a random point of their breathing, so about one run in twenty met a rare pose, and one stopped a deploy. What it had seen was not a hollow but the inside of
+  the child's loose cuff, a few millimetres of it from over a metre away. The child's sleeves, and thin edges closed within 1 cm (the lip of the helmet), are now allowed; the rider's own clothes are held to the same rule as before.

@@ -22,7 +22,7 @@ export function viaductPiers(E: Earthworks, s0: number, s1: number): Pier[] {
   const R = E.route, out: Pier[] = [];
   for (let s = Math.ceil(s0 / 24) * 24; s < s1; s += 24) for (const d of R.at(s).flag === 100 ? slide(10) : []) {
     const p = R.at(s + d); if (p.flag !== 100) continue; const y = Math.max(E.height(p.x, p.z), -6) - 2, top = p.h - 0.7; if (top - y < 3.5) break;
-    if (blocksRoute(R, p.x, p.z, top, 1, near(E))) continue; out.push({ x: p.x, z: p.z, y0: y, y1: top, tx: p.tx, tz: p.tz }); break;
+    if (blocksRoute(R, p.x, p.z, top, 1, near(E)) || E.onSideRoad(p.x, p.z, 1.2)) continue; out.push({ x: p.x, z: p.z, y0: y, y1: top, tx: p.tx, tz: p.tz }); break;
   }
   return out;
 }

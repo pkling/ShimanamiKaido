@@ -7,7 +7,7 @@ import { deckAt, Scenery } from '../../src/render/scenery';
 import { SIDE_HALF, stations } from '../../src/render/road';
 import { info, project, route as R, scenery, terrain } from '../helpers';
 import { furnish } from '../world';
-const raw = scenery(), moved = settle(raw, R), T = terrain(), E = new Earthworks(R, T, raw.motorways); let W: Scenery;
+const raw = scenery(), moved = settle(raw, R), T = terrain(), E = new Earthworks(R, T, raw.motorways, raw.roads); let W: Scenery;
 beforeAll(async () => { W = new Scenery(await furnish(['street', 'landmarks', 'boats', ...info.bridges.map((b) => `bridge_${b.id}`)]), info, E, raw); }, 60_000);
 /** Nearest point of the ride, by its own search. */
 const nearest = (x: number, z: number) => { let d = 1e9, s = 0; for (let i = 0; i < R.n; i++) { const e = (R.x[i] - x) ** 2 + (R.z[i] - z) ** 2; if (e < d) { d = e; s = i * R.step; } } for (let q = Math.max(0, s - 6); q < Math.min(R.length, s + 6); q += 0.25) { const p = R.at(q), e = (p.x - x) ** 2 + (p.z - z) ** 2; if (e < d) { d = e; s = q; } } return { s, d: Math.sqrt(d) }; };

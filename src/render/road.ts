@@ -1,13 +1,12 @@
 /** The route itself: asphalt with the blue line, viaducts, railings, guard rails, distance markers, side roads. */
 import * as THREE from 'three';
-import type { BridgeInfo, Earthworks, Lines, Route, Scenery } from '../core/geo';
+import { SIDE_HALF, type BridgeInfo, type Earthworks, type Lines, type Route, type Scenery } from '../core/geo';
 import { viaductPiers } from '../core/piers';
 import { patch } from './shared';
 import { Batch, type Assets, type Part } from './assets';
 import type { Direction } from '../core/save';
 const CH = 96;
-/** Half width of a side road by map class, m. */
-export const SIDE_HALF = [0, 3.4, 3.1, 2.8, 2.2, 1.9, 1.6, 1.3];
+export { SIDE_HALF };
 export class Road {
   readonly group = new THREE.Group(); private chunks = new Map<number, THREE.Object3D>(); private mat: THREE.MeshStandardMaterial; readonly side: THREE.MeshStandardMaterial; readonly conc = new THREE.MeshStandardMaterial({ color: 0xa9a69c, roughness: 0.92 }); private rail: Batch; private railFar: Batch; private guard: Batch; private sideRail: Int8Array; private guardL: Uint8Array; private guardR: Uint8Array; private last = -1e9; private tiles = new Map<string, number[]>(); private tileMesh = new Map<string, THREE.Mesh | null>(); private markers = new Map<number, THREE.Mesh>(); dir: Direction = 'south';
   private piers: Part[][]; private kept = new Set<THREE.BufferGeometry>();
@@ -18,7 +17,7 @@ export class Road {
         .replace('#include <map_fragment>', /* glsl */ `{ vec4 n=texture2D(uNoise,vWp.xz/3.1), m=texture2D(uNoise,vWp.xz/41.); float g=texture2D(uNoise,vWp.xz*1.9).a; float dist=length(vRel); float x=vR.x, s=vR.y, hw=vR.z, path=vR.w;
           vec3 asp=mix(vec3(.105,.106,.110),vec3(.160,.158,.152),m.g*.8+(n.g-.5)*.5); asp*=.84+.32*mix(.5,g,1./(1.+dist*.06)); asp=mix(asp,asp*vec3(.80,.80,.82),smoothstep(.60,.72,m.r)*.8); float edge=smoothstep(hw,hw-.5,abs(x)); asp=mix(vec3(.12,.112,.07),asp,max(path,smoothstep(.0,.6,edge+(n.g-.5)*.5)));
           float wear=.62+.38*smoothstep(.25,.6,n.g+.25*g); vec3 c=asp;
-          ${main ? `float white=0.; white=max(white,(1.-path)*band(abs(x),hw-.62,.13)); white=max(white,band(x,0.,.12)*step(fract(s/mix(10.,5.,path)),.5)); float blue=band(abs(x),hw-mix(.36,.24,path),mix(.17,.13,path));
+          ${main ? `float white=0.; white=max(white,(1.-path)*band(abs(x),hw-.62,.13)); white=max(white,band(x,0.,.12)*step(fract(s/(path>.5?5.:10.)),.5)); float blue=band(abs(x),hw-mix(.36,.24,path),mix(.17,.13,path));
           c=mix(c,vec3(.62,.62,.59),white*wear); c=mix(c,vec3(.020,.145,.44),blue*mix(wear,1.,.5));` : 'float white=band(abs(x),hw-.35,.12)*step(2.4,hw)+band(x,0.,.12)*step(fract(s/10.),.5)*step(2.9,hw); c=mix(c,vec3(.58,.58,.55),min(white,1.)*wear*.85);'}
           diffuseColor.rgb=c; gWet=.80+.16*n.g; }`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gWet;').replace('#include <normal_fragment_maps>', '{ float e=1./512.; vec2 u=vWp.xz*.9; float a=texture2D(uNoise,u).g; vec3 b=vec3(a-texture2D(uNoise,u+vec2(e*2.,0.)).g,0.,a-texture2D(uNoise,u+vec2(0.,e*2.)).g); normal=normalize(normal+mat3(viewMatrix)*b*.7/(1.+length(vRel)*.08)); }');
     };
@@ -35,7 +34,7 @@ export class Road {
   }
   private index(l: Lines) { const [x, , z] = l.xyz; for (let i = 0; i < l.count; i++) { const a = l.start[i], b = l.start[i + 1], m = (a + b) >> 1, k = `${Math.floor(x[m] / 512)}:${Math.floor(z[m] / 512)}`; const t = this.tiles.get(k); if (t) t.push(i); else this.tiles.set(k, [i]); } }
   private buildChunk(c: number) {
-    const R = this.R, s0 = c * CH, s1 = Math.min(R.length, s0 + CH), at = stations(R, s0, s1), n = at.length - 1, g = new THREE.Group(), o = R.at(s0), pos: number[] = [], nor: number[] = [], ar: number[] = [], idx: number[] = [], C = 4, dp: number[] = [], di: number[] = [];     for (let i = 0; i <= n; i++) { const s = at[i], p = R.at(s), w = R.widthAt(s) / 2 + 0.1; for (let j = 0; j <= C; j++) { const x = (j / C - 0.5) * 2 * w; pos.push(p.x - p.tz * x - o.x, p.h + 0.015 - (x * x) * 0.0035 - o.h, p.z + p.tx * x - o.z); const l = Math.hypot(p.grade, 1); nor.push((-p.tx * p.grade) / l, 1 / l, (-p.tz * p.grade) / l); ar.push(x, s, w - 0.1, p.path); if (i < n && j < C) { const a = i * (C + 1) + j; idx.push(a, a + 1, a + C + 1, a + 1, a + C + 2, a + C + 1); } }
+    const R = this.R, s0 = c * CH, s1 = Math.min(R.length, s0 + CH), at = stations(R, s0, s1), n = at.length - 1, g = new THREE.Group(), o = R.at(s0), pos: number[] = [], nor: number[] = [], ar: number[] = [], idx: number[] = [], C = 4, dp: number[] = [], di: number[] = [];     for (let i = 0; i <= n; i++) { const s = at[i], p = R.at(s), w = R.widthAt(s) / 2 + 0.1; for (let j = 0; j <= C; j++) { const x = (j / C - 0.5) * 2 * w; pos.push(p.x - p.tz * x - o.x, p.h + 0.015 - (x * x) * 0.0035 - o.h, p.z + p.tx * x - o.z); const l = Math.hypot(p.grade, 1); nor.push((-p.tx * p.grade) / l, 1 / l, (-p.tz * p.grade) / l); ar.push(x, s, w - 0.1, R.shareAt(s)); if (i < n && j < C) { const a = i * (C + 1) + j; idx.push(a, a + 1, a + C + 1, a + 1, a + C + 2, a + C + 1); } }
       const v = p.flag === 100; for (const [x, y] of [[-w - 0.25, 0], [w + 0.25, 0], [w + 0.25, -0.7], [-w - 0.25, -0.7]]) dp.push(p.x - p.tz * x - o.x, p.h + y - 0.03 - o.h, p.z + p.tx * x - o.z); if (v && i < n) { const a = i * 4; for (let k = 0; k < 4; k++) { const e = (k + 1) % 4; di.push(a + k, a + e, a + 4 + k, a + e, a + 4 + e, a + 4 + k); } } }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('aR', new THREE.Float32BufferAttribute(ar, 4)); geo.setIndex(idx); const m = new THREE.Mesh(geo, this.mat); m.receiveShadow = true; g.add(m);
     if (di.length) { const d = new THREE.BufferGeometry(); d.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3)); d.setIndex(di); const e = d.toNonIndexed(); e.computeVertexNormals(); const q = new THREE.Mesh(e, this.conc); (q.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide; q.castShadow = q.receiveShadow = true; g.add(q);

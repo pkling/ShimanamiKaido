@@ -9,6 +9,7 @@ Mukaishima ferry pier to Imabari Station, over every bridge between, in either d
 
 - **Four bicycles**: cross bike, e-bike, mamachari and kids' mountain bike, each with its own gearing, weight and pace. Change bicycle anywhere along the way.
 - **Real geography**: terrain, coastlines, roads, 60,000 building footprints and nine bridges from open map data.
+- **Cycle paths and real roads**: about 27 km of cycle path and bridges, and 47 km of island road shared with a little unhurried traffic, as on the real route.
 - **Your place is kept** in the browser: one ride for each direction, plus a stamp book of 26 places.
 - **English and Japanese**, switched in the menu.
 - **Quiet music** in Japanese scales in the menu and on the bicycle screen, composed as it plays. Browsers hold sound back until your first click or tap.

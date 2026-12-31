@@ -11,9 +11,10 @@ import { shared } from '../../src/render/shared';
 import { TerrainMesh } from '../../src/render/terrain';
 import { reachOf, Vegetation } from '../../src/render/vegetation';
 import { info, route as R, scenery, terrain } from '../helpers';
+import { CarTraffic } from '../../src/core/cars';
 import { furnish } from '../world';
 const raw = scenery(); settle(raw, R); const T = terrain(), E = new Earthworks(R, T, raw.motorways, raw.roads); let A: Assets, W: Scenery;
-beforeAll(async () => { A = await furnish(['trees', 'houses', 'street', 'landmarks', 'boats', ...info.bridges.map((b) => `bridge_${b.id}`)]); W = new Scenery(A, info, E, raw); }, 60_000);
+beforeAll(async () => { A = await furnish(['trees', 'houses', 'street', 'landmarks', 'boats', ...info.bridges.map((b) => `bridge_${b.id}`)]); W = new Scenery(A, info, E, raw, new CarTraffic(R, [])); }, 60_000);
 const cam = new THREE.Vector3(), at = (s: number) => { const p = R.at(s); return cam.set(p.x, p.h + 2, p.z); };
 describe('ground', () => {
   it('stays fine under the rider through a minute of riding', () => { // tiles in use used to be thrown away after 900 frames, and a coarse one covered the road until they were back

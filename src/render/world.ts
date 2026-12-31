@@ -4,6 +4,7 @@ import { decodeScenery, Earthworks, gunzip, Route, Terrain, type WorldInfo } fro
 import type { Preset } from '../core/quality';
 import { Assets } from './assets';
 import { Buildings } from './buildings';
+import { CarTraffic, stretches } from '../core/cars';
 import { settle } from '../core/plots';
 import { Expressway } from './expressway';
 import { CloseShadow } from './close-shadow';
@@ -18,7 +19,7 @@ import { Vegetation } from './vegetation';
 import { Water } from './water';
 
 export class World {
-  readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(55, 1, 0.12, 70000); route!: Route; info!: WorldInfo; terrain!: Terrain; earth!: Earthworks; sky!: Sky; road!: Road; private ground!: TerrainMesh; private water!: Water; private veg!: Vegetation; private town!: Buildings; private motorway!: Expressway; private things!: Scenery; readonly post: Post; private close: CloseShadow; private far!: FarShadow; private rider: THREE.Object3D | null = null; time = 0; scale = 1;
+  readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(55, 1, 0.12, 70000); route!: Route; info!: WorldInfo; terrain!: Terrain; earth!: Earthworks; sky!: Sky; road!: Road; private ground!: TerrainMesh; private water!: Water; private veg!: Vegetation; private town!: Buildings; private motorway!: Expressway; private things!: Scenery; /** cars on the shared roads */ traffic!: CarTraffic; readonly post: Post; private close: CloseShadow; private far!: FarShadow; private rider: THREE.Object3D | null = null; time = 0; scale = 1;
   constructor(readonly r: THREE.WebGLRenderer, readonly assets: Assets, readonly q: Preset) { installChunks(); this.post = new Post(r, q.msaa, q.bloom); this.scene.fog = new THREE.Fog(0xffffff, 1, 2); r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; this.close = new CloseShadow(r, Math.min(1024, q.shadow)); }
   /** Put the player's rider in the world, in place of any other. Its shadow comes from its own map, not the sun's coarse one. */
   setRider(o: THREE.Object3D | null) { if (this.rider) this.scene.remove(this.rider); this.rider = o; if (o) { o.traverse((m) => { m.castShadow = false; }); this.scene.add(o); } }
@@ -29,7 +30,7 @@ export class World {
     this.sky = new Sky(this.r, this.scene, q); this.ground = new TerrainMesh(this.terrain, this.earth, q.detail); this.ground.canopyU.value = q.veg.far; this.water = new Water(this.terrain, this.ground.heightTex, this.ground.coastTex, this.sky, q.march); this.road = new Road(A, this.route, this.earth, this.info.bridges, raw);
     this.veg = new Vegetation(A, foliage as THREE.Texture, imp as THREE.Texture, sizes as Record<string, number>, this.earth, q.veg); for (let i = 0; i < raw.n; i++) this.veg.block(raw.bx[i], raw.bz[i], raw.bw[i], raw.bd[i], (raw.rot[i] / 255) * Math.PI); { const l = raw.roads, [X, , Z] = l.xyz; for (let k = 0; k < l.count; k++) if (l.cls[k] < 7) for (let i = l.start[k]; i < l.start[k + 1] - 1; i++) { const d = Math.hypot(X[i + 1] - X[i], Z[i + 1] - Z[i]), n = Math.ceil(d / 4); for (let j = 0; j <= n; j++) this.veg.block(X[i] + ((X[i + 1] - X[i]) * j) / n, Z[i] + ((Z[i + 1] - Z[i]) * j) / n, 4.4, 4.4); } }
     { const l = raw.motorways, [X, , Z] = l.xyz; for (let k = 0; k < l.count; k++) for (let i = l.start[k]; i < l.start[k + 1] - 1; i++) for (const t of [0, 0.5]) this.veg.block(X[i] + (X[i + 1] - X[i]) * t, Z[i] + (Z[i + 1] - Z[i]) * t, 13, 13); } this.motorway = new Expressway(A, this.earth, raw.motorways, this.road.side, this.road.conc);
-    this.town = new Buildings(A, raw, this.earth, q.town); this.things = new Scenery(A, this.info, this.earth, raw); this.far = new FarShadow(this.r, [...this.things.bridges.values()], Math.min(2048, 2 * q.shadow)); this.scene.add(this.ground.group, this.water.mesh, this.road.group, this.motorway.group, this.veg.group, this.town.group, this.things.group);
+    this.town = new Buildings(A, raw, this.earth, q.town); this.traffic = new CarTraffic(this.route, stretches(this.route, this.earth, raw.roads)); this.things = new Scenery(A, this.info, this.earth, raw, this.traffic); this.far = new FarShadow(this.r, [...this.things.bridges.values()], Math.min(2048, 2 * q.shadow)); this.scene.add(this.ground.group, this.water.mesh, this.road.group, this.motorway.group, this.veg.group, this.town.group, this.things.group);
     const L = this.sky.sun; L.castShadow = true; L.shadow.mapSize.set(q.shadow, q.shadow); const c = L.shadow.camera, R = q.shadowR; c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 900; L.shadow.bias = -0.00025; L.shadow.normalBias = 0.05; L.shadow.radius = 1.6;
   }
   resize(w: number, h: number, dpr: number) { this.r.setPixelRatio(1); const k = Math.min(dpr, this.q.dpr) * this.scale; this.r.setSize(Math.max(2, Math.round(w * k)), Math.max(2, Math.round(h * k)), false); this.post.resize(Math.max(2, Math.round(w * k)), Math.max(2, Math.round(h * k))); this.camera.aspect = w / Math.max(h, 1); this.camera.updateProjectionMatrix(); }

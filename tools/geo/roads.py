@@ -24,10 +24,10 @@ def runs(m): i = np.where(m)[0]; return [r for r in np.split(i, np.where(np.diff
 
 def side_roads(segments, P, path, flag, step):
     tree = cKDTree(P); near = lambda g: float(tree.query(shapely.get_coordinates(g)[:, :2])[0].min())
-    T = np.gradient(P, axis=0); T /= np.hypot(*T.T)[:, None]; N_ = np.c_[-T[:, 1], T[:, 0]]; share = smooth_path(path); wide = 3 - 1.5 * share
+    T = np.gradient(P, axis=0); T /= np.hypot(*T.T)[:, None]; N_ = np.c_[-T[:, 1], T[:, 0]]; share = smooth_path(path); wide = 3.5 - 2 * share
     ground = flag == 0; stands_in = np.zeros(len(P), bool)
     for r in runs(ground & (path == 0)): j = int(JOIN / step); a = r[0] + (j if r[0] > 0 else 0); b = r[-1] - (j if r[-1] < len(P) - 1 else 0); stands_in[a:b + 1] = True
-    cut = shapely.unary_union([shapely.LineString(P[r]).buffer(2.8) for r in runs(stands_in) if len(r) > 1]); shapely.prepare(cut)
+    cut = shapely.unary_union([shapely.LineString(P[r]).buffer(3.3) for r in runs(stands_in) if len(r) > 1]); shapely.prepare(cut)
     on_ground = np.where(ground)[0]; low = cKDTree(P[on_ground])  # not the ramp overhead
     # full shift beside a cycle path, none where the road and the route are one
     shared = np.where(path == 0)[0]; away = np.abs(cKDTree(shared[:, None]).query(np.arange(len(P))[:, None])[0]) * step; ease = np.clip((away - 8) / 32, 0, 1); ease = ease * ease * (3 - 2 * ease)

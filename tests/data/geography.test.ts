@@ -38,7 +38,7 @@ describe('landmarks and land', () => {
       for (let u = a - 1; u <= a + 1; u++) for (let v = b - 1; v <= b + 1; v++) for (const s of at.get(`${u}:${v}`) ?? []) { const p = R.at(s), ex = x - p.x, ez = z - p.z; if (Math.abs(ex * p.tx + ez * p.tz) > 0.25) continue; const lat = ex * -p.tz + ez * p.tx; if (Math.abs(lat) > R.widthAt(s) / 2 - 0.5) continue; met++; const up = (y ??= E.paving(x, z)) - (p.h + 0.015 - lat * lat * 0.0035); if (up > 0.005) bad.push(`s=${s} ${up.toFixed(3)}`); } } }
     expect(met).toBeGreaterThan(300); expect(bad).toEqual([]);
   });
-  it('the edges of the path widen and narrow gently', () => { for (let s = 1; s < R.length; s++) expect(Math.abs(R.widthAt(s) - R.widthAt(s - 1)) / 2, `s=${s}`).toBeLessThan(0.075); expect(R.widthAt(30000)).toBeCloseTo(6); expect(R.widthAt(41300)).toBeCloseTo(3); });
+  it('the edges of the path widen and narrow gently', () => { for (let s = 1; s < R.length; s++) expect(Math.abs(R.widthAt(s) - R.widthAt(s - 1)) / 2, `s=${s}`).toBeLessThan(0.075); expect(R.widthAt(30000)).toBeCloseTo(7); expect(R.widthAt(41300)).toBeCloseTo(3); });
   it('a road beside the cycle path keeps clear of it, and neither leans with the hillside nor lies under the ground', () => {
     const l = scenery().roads, [X, , Z] = l.xyz, E = new Earthworks(R, terrain(), scenery().motorways, l), at = new Map<string, number[]>(), key = (a: number, b: number) => `${a}:${b}`; let beside = 0, tight = 0; const lean: string[] = [], buried: string[] = [];
     for (let i = 1; i < R.n - 1; i++) { if (R.flag[i]) continue; const k = key(Math.floor(R.x[i] / 16), Math.floor(R.z[i] / 16)); at.set(k, [...(at.get(k) ?? []), i]); }

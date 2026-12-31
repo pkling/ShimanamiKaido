@@ -69,6 +69,6 @@ export class Batch {
     if (this.n >= this.cap) return; const o = this.n * 16, c = Math.cos(rot), s = Math.sin(rot), m = this.m; m[o] = c * sx; m[o + 1] = 0; m[o + 2] = -s * sx; m[o + 3] = 0; m[o + 4] = 0; m[o + 5] = sy; m[o + 6] = 0; m[o + 7] = 0; m[o + 8] = s * sz; m[o + 9] = 0; m[o + 10] = c * sz; m[o + 11] = 0; m[o + 12] = x; m[o + 13] = y; m[o + 14] = z; m[o + 15] = 1;
     if (this.c) { this.c[this.n * 3] = r; this.c[this.n * 3 + 1] = g; this.c[this.n * 3 + 2] = b; } this.n++;
   }
-  matrix(mat: THREE.Matrix4) { if (this.n >= this.cap) return; mat.toArray(this.m, this.n * 16); this.n++; }
+  matrix(mat: THREE.Matrix4, r = 1, g = 1, b = 1) { if (this.n >= this.cap) return; mat.toArray(this.m, this.n * 16); if (this.c) { this.c[this.n * 3] = r; this.c[this.n * 3 + 1] = g; this.c[this.n * 3 + 2] = b; } this.n++; }
   commit() { for (const i of this.meshes) { i.count = this.n; i.visible = this.n > 0; i.instanceMatrix.clearUpdateRanges(); i.instanceMatrix.addUpdateRange(0, this.n * 16); i.instanceMatrix.needsUpdate = true; if (i.instanceColor) i.instanceColor.needsUpdate = true; } }
 }

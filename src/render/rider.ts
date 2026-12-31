@@ -41,6 +41,10 @@ export class Rider {
   private solve(l: Limb, a: THREE.Vector3, t: THREE.Vector3, pole: THREE.Vector3) { const d = V().subVectors(t, a); let L = d.length(); const mx = (l.la + l.lb) * 0.9985; if (L > mx) { d.multiplyScalar(mx / L); L = mx; } d.normalize(); const c = clamp((l.la * l.la + L * L - l.lb * l.lb) / (2 * l.la * L), -1, 1), p = V().copy(pole).addScaledVector(d, -pole.dot(d)).normalize(), k = V().copy(a).addScaledVector(d, l.la * c).addScaledVector(p, l.la * Math.sqrt(1 - c * c)), e = V().copy(a).addScaledVector(d, L); frame(a, k, p, this.T[l.a]).multiply(l.invA); frame(k, e, p, this.T[l.b]).multiply(l.invB); return e; }
   /** Where the hands, feet and joints are now, in the bicycle's own space (used by the tests). */
   joint(n: string) { return V().copy(this.J[n]).applyMatrix4(this.T[n]); }
+  /** Where the rider's eye is, in the bicycle's own space, when they look `yaw` radians to the left. The eye goes round the neck as the head turns, so it
+   *  stays ahead of the open collar whichever way they look. Turning the view alone looked down into the empty shirt. */
+  eye(yaw: number, out = V()) { return out.subVectors(this.J.eye, this.J.neck).applyAxisAngle(this.up, yaw).add(this.joint('neck')).addScaledVector(this.up, 0.07 * (1 - Math.cos(yaw))); } // up a little to look back, over whatever is on the shoulders
+  private up = V(0, 1, 0);
   pedal(i: 0 | 1) { return this.pedalAt[i]; }
   ringBell() { this.wave = 1; }
   update(dt: number, s: RiderPose) {

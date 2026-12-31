@@ -1,5 +1,5 @@
 /** The size each mapped building is drawn at, and room between buildings and the cycle path. */
-import type { Route, Scenery } from './geo';
+import type { Earthworks, Route, Scenery } from './geo';
 import { hash2 } from './math';
 /** Model per building: a traditional house, b and c modern houses, d apartments, e works or warehouse, f shed. */
 export const TYPES = ['a', 'b', 'c', 'd', 'e', 'f'] as const;
@@ -28,6 +28,15 @@ export function settle(S: Scenery, R: Route) {
   }
   return moved;
 }
+/** How far the front of the largest footings is allowed to be dug into a slope, and how high the floor may stand above its lowest corner to avoid that, m. */
+const DUG = 1, RAISED = 2.4;
+/** Where a building stands on uneven ground: the level of its floor, and how deep its footing must go for no corner to hang in the air. */
+export function level(E: Pick<Earthworks, 'height'>, x: number, z: number, rot: number, w: number, d: number): { floor: number; foot: number } {
+  const c = Math.cos(rot), s = Math.sin(rot), at = (u: number, v: number) => E.height(x + u * c + v * s, z - u * s + v * c), nu = Math.max(2, Math.ceil(w / 8)), nv = Math.max(2, Math.ceil(d / 8)), mid = at(0, 0); let lo = mid, hi = mid;
+  for (let p = 0; p <= nu; p++) for (let q = 0; q <= nv; q++) { if (p % nu && q % nv) continue; const h = at((p / nu - 0.5) * w, (q / nv - 0.5) * d); if (h < lo) lo = h; if (h > hi) hi = h; }
+  return { floor: Math.max(mid, Math.min(hi - DUG, lo + RAISED), 0.8) - 0.15, foot: lo - 1 }; // a metre to spare: the ground drawn in the distance is coarser than the real one
+}
+export function stand(S: Scenery, i: number, E: Pick<Earthworks, 'height'>) { const [w, d] = footprint(S, i); return level(E, S.bx[i], S.bz[i], (S.rot[i] / 255) * Math.PI, w, d); }
 /** Type of a building left out because a landmark stands there. */
 export const HIDDEN = 255;
 /** Leave out the generic buildings whose outlines reach within r of a landmark. */

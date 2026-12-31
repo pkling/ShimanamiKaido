@@ -29,11 +29,13 @@ Newest at the bottom of each section. Status is *accepted* unless noted.
 - **G14. Ships keep to lanes computed over mapped water.** `tools/geo/lanes.py` finds them between waypoints. Which channels they use is a guess at the main fairways, not a chart. Shipyards stand on flat shore near yards
   named in Overture places; their cranes and hulls are generic.
 - **G15. Buildings give way to the road.** Mapped outlines are simplified to rectangles and a few reached over it. Those are moved back, and made smaller only if that is not enough (`src/core/plots.ts`).
-- **G16. A road beside the cycle path is moved over until both fit** (owner's report: odd road geometry on Ōmishima). The map puts their centres about 4.5 m apart; at the widths we draw they overlapped for some 3 km. They now keep
+- **G16. Buildings on a slope stand on a footing** (owner's report: partly floating buildings; four in ten near the ride had a corner in the air). A concrete base reaches below the lowest corner, as retaining walls do there. The floor is
+  raised by at most 2.4 m to keep the uphill side from being buried by more than about a metre. Temples, castles, the pagoda and the station have one too. How each plot is really levelled is not mapped: the footings are a guess.
+- **G17. A road beside the cycle path is moved over until both fit** (owner's report: odd road geometry on Ōmishima). The map puts their centres about 4.5 m apart; at the widths we draw they overlapped for some 3 km. They now keep
   a 0.5 m verge. Widths and verge are ours, not mapped. Roads that cross the path run on beneath it instead of stopping short, and short pieces between junctions are kept (`tools/geo/roads.py`, which can renew the road layer alone).
-- **G17. Side roads within about 30 m of the route have a level bed** (owner's report: the road was smushed into the hillside). They used to lie on the slope and lean with it. Heights are eased along each road; one right beside the cycle path
+- **G18. Side roads within about 30 m of the route have a level bed** (owner's report: the road was smushed into the hillside). They used to lie on the slope and lean with it. Heights are eased along each road; one right beside the cycle path
   shares its level, and at a junction the wider road sets it. How the real slopes are cut is a guess.
-- **G18. A viaduct goes on until it is clear of what it crosses** (`long_spans` in `tools/geo/underpass.py`). South of Ōmishima Bridge's approach its embankment lay across the main road. Roads run on beneath viaducts, and columns slide clear of them.
+- **G19. A viaduct goes on until it is clear of what it crosses** (`long_spans` in `tools/geo/underpass.py`). South of Ōmishima Bridge's approach its embankment lay across the main road. Roads run on beneath viaducts, and columns slide clear of them.
 
 ## Rendering
 - **R1. three.js WebGLRenderer, WebGL 2.** Widest reach for a static site; no WebGPU-only features.
@@ -52,7 +54,14 @@ Newest at the bottom of each section. Status is *accepted* unless noted.
   the bridges alone and is redrawn only every 60 m or when the sun moves.
 - **R9. Large walls are dressed in the shader:** boards, corrugated sheet, tiles, stains and high windows, so that no wall is bare and nothing is downloaded for it.
 - **R10. Road strips shorten in bends,** down to a third of a metre, so that lines stay round.
-- **R11. The path changes width smoothly,** over 48 m where it joins or leaves a shared road. It used to change in steps, which put kinks in the blue line.
+- **R11. A ground tile stays as long as anything beneath it is drawn** (owner's report: flashes of colour every few seconds). Tiles not drawn for 900 frames were thrown away, their finer tiles' parents among them; then
+  a coarse tile covered the road for a frame or two until they were rebuilt. A test rides for a minute and allows no step back.
+- **R12. Trees blend from one model to the next, and none is ever left out for want of room** (owner's report: trees that changed or moved after they were drawn). Both models are drawn over a stretch of the ride and share the
+  pixels between them, shadows too. Distant trees used to overflow their list (122 000 for 79 000 places on High), and which ones were missing changed at every refill. Lists now hold the thickest wood possible, and beyond 60 % of the reach the woods
+  thin out by each tree's own size. Ultra draws up to about twice as many distant trees as before. The light bamboo has its stalks where the full one has them.
+- **R13. The rider's eye goes round the neck** as they look about (owner's report: a view into the hollow shirt). Turning the view alone left the eye above the open collar. A test looks in every direction on every bike and
+  allows no cloth seen from within.
+- **R14. The path changes width smoothly,** over 48 m where it joins or leaves a shared road. It used to change in steps, which put kinks in the blue line.
 
 ## Assets
 - **A1. Every model is generated by Blender scripts** in `tools/blender`, so it can be reviewed, rebuilt and changed in a PR.

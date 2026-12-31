@@ -118,6 +118,8 @@ Newest at the bottom of each section. Status is *accepted* unless noted.
   about the whole distance was ridden.
 - **P12. Relax mode overtakes on the right** (owner's guidance: never ride through others). Japan rides on the left. The rider pulls out, passes with at least 0.8 m, drifts back, and waits behind if somebody is coming.
   The other riders follow the same rules (`src/core/traffic.ts`).
+- **P12a. Passing is brief** (owner's guidance: pop over to pass and right back, don't linger in the oncoming lane). The rider pulls out about 2 s before drawing level, pedals a little harder, and is steered
+  all the way back once 0.4 m clear. At normal pace that is 3 to 6 s on the right per rider. The unit tests now run the game's own relax-mode step (`relax`), so they measure what the player sees.
 - **P13. One way to continue** (owner's guidance: two buttons were awkward). The title offers the latest ride. The ride kept for the other direction is a starting point in the planner.
 - **P14. Saves survive updates** (owner's guidance). A save carries a version and the length of the route. Upgrades run one version at a time; the save as it was before is kept under `save.backup`; renamed
   places keep their stamps; a place on the route is scaled if the route's length changes. To change the format: raise `SAVE_VERSION`, add a step to `UPGRADES` and a fixture to `tests/fixtures/saves`.

@@ -4,6 +4,12 @@ for (const [bike, name] of [['cross', 'Cross bike'], ['ebike', 'E-bike'], ['mama
   await page.getByTestId('plan').click(); await page.getByRole('button', { name: label }).click(); await page.getByTestId('start').click(); await riding(page); const a = await state(page); expect(a).toMatchObject({ bike, dir }); const L = await page.evaluate(() => window.__game.store.length); expect(dir === 'south' ? a.s : L - a.s).toBeLessThan(60);
   await page.waitForFunction(({ s, d }) => (window.__game.state().s - s) * d > 1.5, { s: a.s, d: dir === 'south' ? 1 : -1 }); expect((await state(page)).v).toBeGreaterThan(0.5); // nobody touched a key: relax mode rides
 });
+test('the cargo bike shows only while Shift is held, on either side, and stays once chosen', async ({ page }) => {
+  await open(page); await page.getByTestId('begin').click(); const pick = page.getByRole('group', { name: 'Bicycle' }), cargo = pick.getByRole('button', { name: 'Cargo Bike' }); await expect(pick.getByRole('button')).toHaveCount(4);
+  for (const k of ['ShiftLeft', 'ShiftRight']) { await page.keyboard.down(k); await expect(cargo).toBeVisible(); await page.keyboard.up(k); await expect(cargo).toBeHidden(); }
+  await page.keyboard.down('ShiftLeft'); await cargo.click(); await page.keyboard.up('ShiftLeft'); await expect(cargo).toBeVisible(); await expect(page.getByRole('heading', { name: 'Cargo Bike' })).toBeVisible(); await page.waitForFunction(() => !!window.__game.world.scene.getObjectByName('fork')); await expect(page.locator('.load.gone')).toHaveCount(1); await page.getByTestId('plan').click(); await page.getByTestId('start').click(); await riding(page); expect(await state(page)).toMatchObject({ bike: 'cargo' });
+  await page.reload(); await onTitle(page); await page.getByTestId('continue').click(); await riding(page); expect(await state(page)).toMatchObject({ bike: 'cargo' }); // and it is there next time
+});
 test('keyboard: pedal, steer, brake to a stop', async ({ page }) => {
   await open(page); await go(page, { s: 30000, bike: 'ebike' }); await page.keyboard.press('Space'); expect((await state(page)).auto).toBe(false);
   await page.keyboard.down('KeyW'); await page.waitForFunction(() => window.__game.state().v > 1.5); const l = (await state(page)).lateral; await page.keyboard.down('KeyD'); await page.waitForFunction((q) => window.__game.state().lateral > q + 0.15, l); await page.keyboard.up('KeyD'); await page.keyboard.up('KeyW');

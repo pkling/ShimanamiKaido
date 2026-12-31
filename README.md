@@ -78,7 +78,7 @@ Set `SHIMANAMI_RAW` to a folder for source downloads.
 4. `tools/blender/{bridges,bikes,rider,foliage_tex,plants,props,street}.py` write to `build/models`; `npm run models` compresses them.
    `rider.py` needs a checkout of [makehuman](https://github.com/makehumancommunity/makehuman) at `$MAKEHUMAN` and of
    [mpfb2](https://github.com/makehumancommunity/mpfb2) at `$MPFB` (by default side by side in `~/makehumancommunity`), and the bikes
-   built first. Then `python tools/blender/rider.py cross ebike mamachari kids`; `FAST=1` skips the cloth simulation.
+   built first. Then `python tools/blender/rider.py cross ebike mamachari kids cargo +mamachari +cargo` (`+` is the child who rides along); `FAST=1` skips the cloth simulation.
    `tools/geo/underpass.py` (underpasses and bridge joints) has already been applied to `route.bin`: run it only after a fresh `route.py`.
 5. `tools/make-fonts.py` after adding Japanese text (a test tells you when a character is missing).
 

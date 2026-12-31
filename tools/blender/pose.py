@@ -11,12 +11,16 @@ def bike(name):
     y = lambda t: np.array([t[0], -t[2], t[1]]); p = lambda n: y(N[n].get("translation", [0, 0, 0])); st = p("steer")
     d = {n: y(N[n]["extras"]["dir"]) if "extras" in N[n] else np.array([-1. if n[-1] == "L" else 1., -.2, 0]) for n in ("gripL", "gripR")}
     return dict(hip=p("hip"), grip={s: st + p("grip" + s) for s in "LR"}, dir={s: d["grip" + s] / np.linalg.norm(d["grip" + s]) for s in "LR"}, bb=p("crank"), crank=abs(p("pedalL")[2]), pedal=abs(p("pedalL")[0]))
+def bench(name):
+    """The same for the child who rides along. Their feet rest on a floor, which is a crank that has no length."""
+    b = open(os.path.join(MODELS, f"bike_{name}.glb"), "rb").read(); g = json.loads(b[20:20 + struct.unpack("<I", b[12:16])[0]]); N = {n["name"]: n for n in g["nodes"]}; p = lambda n: (lambda t: np.array([t[0], -t[2], t[1]]))(N[n]["translation"]); f = p("foot2R")
+    return dict(hip=p("seat2"), grip={s: p("hold2" + s) for s in "LR"}, dir={"L": np.array([-1., 0, 0]), "R": np.array([1., 0, 0])}, bb=np.array([0, f[1], f[2]]), crank=0., pedal=f[0])
 def ik(a, t, la, lb, pole):
     d = t - a; L = min(np.linalg.norm(d), (la + lb) * .998); d = d / np.linalg.norm(d); c = (la * la + L * L - lb * lb) / (2 * la * L); p = pole - np.dot(pole, d) * d; p /= np.linalg.norm(p)
     return a + d * la * c + p * la * np.sqrt(max(0, 1 - c * c)), a + d * L, p
 X = np.array([1., 0, 0]); Y = np.array([0, 1., 0]); Z = np.array([0, 0, 1.])
-def seat(v, bk, k=1.0, look=.08, sole=.006, curve=.28, lean=None, curl=(.95, 1.15, .75)):
-    """Returns ({bone: (R, t)}, joints). k: body scale for clearances."""
+def seat(v, bk, k=1.0, look=.08, sole=.006, curve=.28, lean=None, curl=(.95, 1.15, .75), splay=.12):
+    """Returns ({bone: (R, t)}, joints). k: body scale for clearances, splay: how far the knees point outward."""
     j = {n: joint(v, H.RIG[n][0]) for n in H.NAMES}; j["hips"] = (j["thighL"] + j["thighR"]) / 2; j["hips"][0] = 0; j["head"] = joint(v, "head"); M = {}
     j["uarmL"], j["uarmR"] = joint(v, "upperarm01.L"), joint(v, "upperarm01.R"); len_ = lambda a, b: np.linalg.norm(j[a] - j[b])
     knuckle = {s: np.mean([j[f"f{i}1{s}"] for i in (2, 3, 4, 5)], 0) for s in "LR"}
@@ -54,8 +58,8 @@ def seat(v, bk, k=1.0, look=.08, sole=.006, curve=.28, lean=None, curl=(.95, 1.1
         for i in range(1, 6):
             for q in range(1, 4): hang(f"f{i}{q}{s}", d[f"f{i}{q}{s}"], f"f{i}{q-1}{s}" if q > 1 else "hand" + s)
         th = at("hips", j["thigh" + s]); lt, ls = len_("thigh" + s, "shin" + s), len_("shin" + s, "foot" + s); toe = joint(v, f"toe2-1.{s}"); Rf = rot(Z, np.arctan2(toe[0] - j["foot" + s][0], toe[1] - j["foot" + s][1]) - sg * .06)
-        ball = Rf @ (toe - j["foot" + s]); ank = np.array([sg * (bk["pedal"] + .048 * k), bk["bb"][1] + bk["crank"] * .25, bk["bb"][2] - bk["crank"] * .1 + .009]) + np.array([0, -ball[1], j["foot" + s][2] + sole])
-        kn, an, p = ik(th, ank, lt, ls, np.array([sg * .12, 1, .35])); pole["leg" + s] = p
+        ball = Rf @ (toe - j["foot" + s]); ank = np.array([sg * (bk["pedal"] + (.048 * k if bk["crank"] else 0)), bk["bb"][1] + bk["crank"] * .25, bk["bb"][2] - bk["crank"] * .1 + .009]) + np.array([0, -ball[1], j["foot" + s][2] + sole])
+        kn, an, p = ik(th, ank, lt, ls, np.array([sg * splay, 1, .35])); pole["leg" + s] = p
         for n, a, b, a0, b0 in (("thigh" + s, th, kn, j["thigh" + s], j["shin" + s]), ("shin" + s, kn, an, j["shin" + s], j["foot" + s])): R_ = frame(a, b, p) @ frame(a0, b0, Y).T; M[n] = (R_, a - R_ @ a0)
         M["foot" + s] = (Rf, an - Rf @ j["foot" + s])
     J = {n: M[n][0] @ j[n] + M[n][1] for n in H.NAMES}; J["eye"] = at("head", (joint(v, "eye.L") + joint(v, "eye.R")) / 2)

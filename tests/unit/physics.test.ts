@@ -4,7 +4,7 @@ import { assistRatio, cruisePedal, newRide, stepRide } from '../../src/core/phys
 const go = { pedal: 0.6, brake: 0, steer: 0 }, run = (id: (typeof BIKE_IDS)[number], secs: number, grade: number, input = go, dt = 1 / 60) => { const r = newRide(); for (let t = 0; t < secs; t += dt) stepRide(r, BIKES[id], input, grade, 0, -2, 2, dt); return r; };
 describe('e-bike assist follows Japanese law', () => {
   it('is 2:1 up to 10 km/h and gone at 24 km/h', () => { expect(assistRatio(5 / 3.6)).toBe(2); expect(assistRatio(10 / 3.6)).toBeCloseTo(2, 5); expect(assistRatio(17 / 3.6)).toBeCloseTo(1, 5); expect(assistRatio(24 / 3.6)).toBeCloseTo(0, 9); expect(assistRatio(40 / 3.6)).toBe(0); });
-  it('only the e-bike has a motor', () => { for (const id of BIKE_IDS) expect(run(id, 8, 0.03).motor > 0, id).toBe(id === 'ebike'); });
+  it('only the e-bike and the cargo bike have a motor', () => { for (const id of BIKE_IDS) expect(run(id, 8, 0.03).motor > 0, id).toBe(id === 'ebike' || id === 'cargo'); });
 });
 describe.each(BIKE_IDS)('%s', (id) => {
   it('reaches a believable easy speed on the flat', () => { const v = run(id, 90, 0).v * 3.6; expect(v).toBeGreaterThan(9); expect(v).toBeLessThan(26); });

@@ -32,8 +32,9 @@ const en = {
   bikes: {
     cross: { name: 'Cross bike', blurb: 'Light, quick and upright enough to look around. The classic Shimanami rental.', traits: ['Lively', '24 gears'] },
     ebike: { name: 'E-bike', blurb: 'A quiet motor flattens the climbs to every bridge. Assist fades out at 24 km/h, as Japanese law requires.', traits: ['Easy climbs', 'Assist to 24 km/h'] },
-    mamachari: { name: 'Mamachari', blurb: 'The family bicycle: child seat behind, shopping in front, a bell and a chaincase. Slow in the best way.', traits: ['Unhurried', '3 gears', 'Child seat'] },
+    mamachari: { name: 'Mamachari', blurb: 'The family bicycle: a child in the seat behind, shopping in front, a bell and a chaincase. Slow in the best way.', traits: ['Unhurried', '3 gears', 'Child seat'] },
     kids: { name: 'Kids\' mountain bike', blurb: 'Twenty-inch wheels, knobbly tyres, a flag. The islands look bigger from here.', traits: ['Small and sturdy', '6 gears'] },
+    cargo: { name: 'Cargo Bike', blurb: 'A long electric bike with a box in front, and the best seat in it. Your passenger sees every bridge first.', traits: ['Steady', 'Assist to 24 km/h', 'Child in the box'] },
   } as Record<BikeId, { name: string; blurb: string; traits: string[] }>,
   hours: (h: number, m: number) => (h ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min`),
   notices: 'Full licence texts',
@@ -76,8 +77,9 @@ const ja: Words = {
   bikes: {
     cross: { name: 'クロスバイク', blurb: '軽くて速く、景色を見渡せる姿勢で乗れます。しまなみ海道のレンタサイクルの定番。', traits: ['軽快', '24段変速'] },
     ebike: { name: '電動アシスト自転車', blurb: '静かなモーターが、橋への上り坂をらくにします。アシストは法律どおり時速24kmまで。', traits: ['坂道らくらく', 'アシストは時速24kmまで'] },
-    mamachari: { name: 'ママチャリ', blurb: 'うしろに子ども乗せ、前かごに買い物。ベルとチェーンカバーもついています。ゆっくりが、いちばん。', traits: ['のんびり', '3段変速', '子ども乗せ付き'] },
+    mamachari: { name: 'ママチャリ', blurb: 'うしろの席に子ども、前かごに買い物。ベルとチェーンカバーもついています。ゆっくりが、いちばん。', traits: ['のんびり', '3段変速', '子ども乗せ付き'] },
     kids: { name: '子ども用マウンテンバイク', blurb: '20インチの車輪にごつごつのタイヤ、旗つき。ここから見る島は、もっと大きい。', traits: ['小さくて丈夫', '6段変速'] },
+    cargo: { name: 'カーゴバイク', blurb: '前に大きな箱がついた、長い電動自転車。いちばんいい席は箱の中。どの橋も、子どもが先に見つけます。', traits: ['どっしり', 'アシストは時速24kmまで', '子どもは前の箱に'] },
   },
   hours: (h, m) => (h ? `${h}時間${String(m).padStart(2, '0')}分` : `${m}分`),
   notices: 'ライセンス',

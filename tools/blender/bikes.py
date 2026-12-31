@@ -1,5 +1,5 @@
-"""Four bicycles. Nodes: body, steer (pivot on the steering axis) > wheelF, wheelR, crank > pedalL/pedalR.
-Empties: hip, gripL, gripR, bb. Origin: on the ground, mid wheelbase.
+"""The bicycles (the box bike is in cargo.py). Nodes: body, steer (pivot on the steering axis) > wheelF, wheelR, crank > pedalL/pedalR.
+Empties: hip, gripL, gripR; where a child rides along also seat2, hold2L/R, foot2L/R. Origin: on the ground, mid wheelbase.
 R is the rolling radius: axle height, and the outside of the tyre. Nothing on a wheel may reach further, or it sinks into the road."""
 from lib import *
 S = math.sin; C = math.cos
@@ -51,7 +51,29 @@ def child_seat(y0, z0):
     for i, w in enumerate((.15, .165, .165, .15)):                # slots and ribs down the back
         z = z0 + .20 + i * .052; y = y0 - .299 - (z - z0 - .2) * .195; q.box((0, y - .006, z), (w, .008, .016), strap, rx=-.19)
     for s in (-1, 1): q.tube(curve([(s * .105, y0 - .293, z0 + .13), (s * .112, y0 - .327, z0 + .30), (s * .095, y0 - .350, z0 + .43), (s * .10, y0 - .372, z0 + .56)], 4), .008, shell, n=6)
-    ob.append(smooth(q.obj("seat_kit"), 45)); return ob
+    ob.append(smooth(q.obj("seat_kit"), 45))
+    for o in ob:                                                 # wide enough for a six-year-old's hips
+        for v in o.data.vertices: v.co.x *= 1.2
+    return ob
+def passenger(hip, hold, foot):
+    """Where a child sits: hip joints, hands and soles (the right-hand one of each pair)."""
+    empty("seat2", hip)
+    for s, n in ((-1, "L"), (1, "R")): e = empty("hold2" + n, (s * hold[0], hold[1], hold[2])); e["dir"] = [float(s), 0., 0.]; empty("foot2" + n, (s * foot[0], foot[1], foot[2]))
+def wheel(nm, p, disc, cog):
+    """One wheel round its own axle. p: R, tyre, spokes, kind."""
+    R, tw, k = p["R"], p["tyre"], p["kind"]; black, blk, alu, chrome = (bpy.data.materials[n] for n in ("rubber", "black", "alloy", "chrome"))
+    tread = .003 if k == "kids" else 0; rc = R - tread - tw; r0 = rc - tw + .006                      # rc: middle of the tyre, r0: rim
+    w = B(); w.lathe([(rc + math.cos(a) * tw, math.sin(a) * tw * 1.02) for a in np.linspace(-math.pi * .82, math.pi * .82, 11)], black, axis="X", n=48)
+    if k == "kids":
+        for i in range(44): a = i / 44 * math.tau; j = (i % 3) - 1; h = R - .0062 - abs(j) * .005; w.box((j * tw * .6, C(a) * h, S(a) * h), (tw * .55, .016, .012), black, rx=a - math.pi / 2)    # knobs: their outer corners touch R
+    rim = alu if k in ("mamachari", "cross") else blk; w.lathe([(r0 - .004, -tw * .7), (r0 + .002, -tw * .75), (r0 - .012, -.011), (r0 - .026, 0), (r0 - .012, .011), (r0 + .002, tw * .75), (r0 - .004, tw * .7)], rim, axis="X", n=48)
+    w.lathe([(.0, -.05), (.012, -.05), (.012, -.034), (.025, -.032), (.025, -.028), (.015, -.024), (.015, .024), (.025, .028), (.025, .032), (.012, .034), (.012, .05), (0, .05)], alu, axis="X", n=14)
+    for i in range(p["spokes"]):
+        s = 1 if i % 2 else -1; a = i / p["spokes"] * math.tau; o = a + (1.15 if (i // 2) % 2 else -1.15); w.tube([(s * .03, C(o) * .023, S(o) * .023), (0, C(a) * (r0 - .02), S(a) * (r0 - .02))], .0011, chrome, n=3, caps=False, smooth=False)
+    w.box((0, C(.4) * (r0 - .1), S(.4) * (r0 - .1)), (.008, .03, .06), mat("orange_reflector", (.9, .35, .02), .3))
+    if disc: w.lathe([(.05, -.043), (.08, -.043), (.08, -.0445), (.05, -.0445), (.05, -.043)], chrome, axis="X", n=28); [w.beam((-.0435, 0, 0), (-.0435, C(a) * .055, S(a) * .055), .008, .002, blk) for a in np.linspace(0, math.tau, 6)[:-1]]
+    if cog: [w.lathe([(.02, .036 + i * .004), (.045 - i * .0045, .036 + i * .004), (.045 - i * .0045, .038 + i * .004), (.02, .038 + i * .004)], alu, axis="X", n=20) for i in range(4 if k in ("cross", "ebike") else 1)]
+    return smooth(w.obj(nm), 35)
 def build(name, p):
     reset(); k = p["kind"]
     paint = mat("paint", srgb(p["paint"]), .28, .15); acc = mat("accent", srgb(p["accent"]), .35); black = mat("rubber", (.018, .018, .02), .85); blk = mat("black", (.03, .03, .033), .45, .3)
@@ -181,20 +203,7 @@ def build(name, p):
     steer = smooth(sg.obj("steer", loc=piv), 35)
     steer["axis"] = [hd.x, hd.z, -hd.y]
     # ---- wheels
-    def wheel(nm, disc, cog):
-        tread = .003 if k == "kids" else 0; rc = R - tread - tw; r0 = rc - tw + .006                      # rc: middle of the tyre, r0: rim
-        w = B(); w.lathe([(rc + math.cos(a) * tw, math.sin(a) * tw * 1.02) for a in np.linspace(-math.pi * .82, math.pi * .82, 11)], black, axis="X", n=48)
-        if k == "kids":
-            for i in range(44): a = i / 44 * math.tau; j = (i % 3) - 1; h = R - .0062 - abs(j) * .005; w.box((j * tw * .6, C(a) * h, S(a) * h), (tw * .55, .016, .012), black, rx=a - math.pi / 2)    # knobs: their outer corners touch R
-        rim = alu if k in ("mamachari", "cross") else blk; w.lathe([(r0 - .004, -tw * .7), (r0 + .002, -tw * .75), (r0 - .012, -.011), (r0 - .026, 0), (r0 - .012, .011), (r0 + .002, tw * .75), (r0 - .004, tw * .7)], rim, axis="X", n=48)
-        w.lathe([(.0, -.05), (.012, -.05), (.012, -.034), (.025, -.032), (.025, -.028), (.015, -.024), (.015, .024), (.025, .028), (.025, .032), (.012, .034), (.012, .05), (0, .05)], alu, axis="X", n=14)
-        for i in range(p["spokes"]):
-            s = 1 if i % 2 else -1; a = i / p["spokes"] * math.tau; o = a + (1.15 if (i // 2) % 2 else -1.15); w.tube([(s * .03, C(o) * .023, S(o) * .023), (0, C(a) * (r0 - .02), S(a) * (r0 - .02))], .0011, chrome, n=3, caps=False, smooth=False)
-        w.box((0, C(.4) * (r0 - .1), S(.4) * (r0 - .1)), (.008, .03, .06), mat("orange_reflector", (.9, .35, .02), .3))
-        if disc: w.lathe([(.05, -.043), (.08, -.043), (.08, -.0445), (.05, -.0445), (.05, -.043)], chrome, axis="X", n=28); [w.beam((-.0435, 0, 0), (-.0435, C(a) * .055, S(a) * .055), .008, .002, blk) for a in np.linspace(0, math.tau, 6)[:-1]]
-        if cog: [w.lathe([(.02, .036 + i * .004), (.045 - i * .0045, .036 + i * .004), (.045 - i * .0045, .038 + i * .004), (.02, .038 + i * .004)], alu, axis="X", n=20) for i in range(4 if k in ("cross", "ebike") else 1)]
-        return smooth(w.obj(nm), 35)
-    wf = wheel("wheelF", k in ("cross", "ebike", "kids"), False); wf.parent = steer; wf.location = lo(front); wr = wheel("wheelR", k in ("cross", "ebike", "kids"), True); wr.location = rear
+    wf = wheel("wheelF", p, k in ("cross", "ebike", "kids"), False); wf.parent = steer; wf.location = lo(front); wr = wheel("wheelR", p, k in ("cross", "ebike", "kids"), True); wr.location = rear
     # ---- cranks & pedals
     c = B(); cl = p["crank"]
     if k in ("cross", "ebike"):
@@ -207,6 +216,8 @@ def build(name, p):
         smooth(q.obj(nm, crank, (s * .08, 0, -s * cl)), 35)
     empty("hip", st + Vector((0, .0, .075 if k != "kids" else .05))); 
     for s, nm in ((-1, "gripL"), (1, "gripR")): e = empty(nm, grips[s], steer); d_ = (hp[0 if s < 0 else -1] - hp[1 if s < 0 else -2]).normalized(); e["dir"] = [d_.x, d_.z, -d_.y]    # along the bar, outward
+    if k == "mamachari": passenger((0, rear.y - .150, zt + .118), (.052, rear.y + .10, zt + .237), (.158, rear.y + .085, zt - .252))
     ob = [o for o in bpy.data.objects if o.type == "MESH"]; bake_ao([body], .35, 16, .45, point=True); export("bike_" + name)
 if __name__ == "__main__":
-    for n in (sys.argv[1:] or BIKES): build(n, BIKES[n])
+    import cargo
+    for n in (sys.argv[1:] or [*BIKES, "cargo"]): cargo.build() if n == "cargo" else build(n, BIKES[n])

@@ -1,6 +1,6 @@
-"""Four riders, one fitted to each bicycle: CC0 MakeHuman bodies in clothes draped by Blender's cloth solver.
+"""A rider for each bicycle, and a child who rides along on two of them: CC0 MakeHuman bodies in clothes draped by Blender's cloth solver.
 Exported as skinned meshes 'head' and 'body' whose rest pose is the riding pose; joint positions go in the 'dims' extras.
-  python tools/blender/rider.py cross ebike mamachari kids      (needs MAKEHUMAN, see human.py, and the baked bikes)"""
+  python tools/blender/rider.py cross ebike mamachari kids cargo +mamachari +cargo      (+: the child who rides along; needs MAKEHUMAN, see human.py, and the baked bikes)"""
 import random
 from lib import *
 from bikes import curve
@@ -9,11 +9,14 @@ import human as H, pose, face
 from human import rot
 OUTBONES = ["hips", "waist", "chest", "neck", "head", "tail"] + [n + s for s in "LR" for n in ("clav", "uarm", "farm", "hand", "thigh", "shin", "foot")]
 FAST = bool(os.environ.get("FAST"))
-WHO = dict(
- cross=dict(body=dict(sex=1, height=.565, muscle=.62, weight=.42, extra={"expression/units/asian/mouth-corner-puller": .25}), k=1.0, tone="#d9a27c", lips="#b0705f", hair="#15100e"),
- ebike=dict(body=dict(sex=1, height=.55, muscle=.5, weight=.60, ages={"young": .45, "old": .55}, extra={"expression/units/asian/mouth-corner-puller": .4}), k=1.0, tone="#cf9a75", lips="#a9705f", hair="#6d6a68", old=.8),
- mamachari=dict(body=dict(sex=0, height=.575, muscle=.45, weight=.45, extra={"expression/units/asian/mouth-corner-puller": .4}), k=.94, tone="#e6b592", lips="#c4685f", hair="#1c1310"),
- kids=dict(body=dict(sex=.1, height=.68, ages={"baby": .36, "child": .64}, extra={"expression/units/asian/mouth-corner-puller": .45, "eyes/*eye-scale-incr": .35, "cheek/*cheek-volume-incr": .3}), k=.68, tone="#ecbd9b", lips="#cc7a6c", hair="#1f1512", child=True))
+smile = lambda race, w: {f"expression/units/{race}/mouth-corner-puller": w}
+# Three people share the bicycles. Their faces are painted once each, as face_<face>.webp.
+BLOND = dict(face="blond", body=dict(sex=1, height=.565, muscle=.80, weight=.44, race={"caucasian": 1.}, extra=smile("caucasian", .3)), k=1.0, tone="#e2b397", lips="#b8756a", hair="#7d6239", iris="#5a89b0")
+DARK = dict(face="dark", body=dict(sex=1, height=.55, muscle=.52, weight=.48, race={"asian": 1.}, extra=smile("asian", .35)), k=1.0, tone="#d5a27c", lips="#ad7060", hair="#0d0b0b", iris="#2b1710")
+GIRL = dict(face="girl", body=dict(sex=.1, height=.68, ages={"baby": .36, "child": .64}, race={"caucasian": 1.}, extra={**smile("caucasian", .45), "eyes/*eye-scale-incr": .35, "cheek/*cheek-volume-incr": .3}), k=.68, tone="#f0c9b0", lips="#d08475", hair="#cfae7c", iris="#5c93bf", child=True)
+WHO = dict(cross=BLOND, ebike=DARK, mamachari=DARK, kids=GIRL, cargo=BLOND)
+# The child who rides along, by bicycle: how they sit, and how far their fingers close (round a bar, or flat on the knees).
+ALONG = dict(mamachari=dict(lean=-.10, splay=.30), cargo=dict(lean=-.10, splay=.30, curl=(.30, .35, .25), look=.02))
 class Part:
     """A mesh in the standing pose with skin weights, on its way to the riding pose."""
 def groups(o, W):
@@ -30,8 +33,8 @@ def co(o): a = np.zeros(len(o.data.vertices) * 3); o.data.vertices.foreach_get("
 def setco(o, a): o.data.vertices.foreach_set("co", np.asarray(a, float).ravel()); o.data.update()
 def normals(o): a = np.zeros(len(o.data.vertices) * 3); o.data.vertices.foreach_get("normal", a); return a.reshape(-1, 3)
 class Person:
-    def __init__(s, name):
-        s.w = WHO[name]; s.k = s.w["k"]; s.v = H.body(**s.w["body"]); s.bike = pose.bike(name); s.M, s.J, s.pole, s.info = pose.seat(s.v, s.bike, k=s.k); s.j = {n: H.joint(s.v, H.RIG[n][0]) for n in H.NAMES}; s.j["uarmL"], s.j["uarmR"] = H.joint(s.v, "upperarm01.L"), H.joint(s.v, "upperarm01.R"); s.j["head"] = H.joint(s.v, "head")
+    def __init__(s, name, along=False):
+        s.w = GIRL if along else WHO[name]; s.k = s.w["k"]; s.v = H.body(**s.w["body"]); s.bike = pose.bench(name) if along else pose.bike(name); s.M, s.J, s.pole, s.info = pose.seat(s.v, s.bike, k=s.k, **(ALONG[name] if along else {})); s.j = {n: H.joint(s.v, H.RIG[n][0]) for n in H.NAMES}; s.j["uarmL"], s.j["uarmR"] = H.joint(s.v, "upperarm01.L"), H.joint(s.v, "upperarm01.R"); s.j["head"] = H.joint(s.v, "head")
         s.posed = H.skin(s.v, H.W, s.M); s.faces = [[a for a, _ in f] for f in H.FACES["body"]]; s.objs = []
     def at(s, b, p): return s.M[b][0] @ np.asarray(p, float) + s.M[b][1]
     # ---- skin and tight clothing
@@ -68,6 +71,9 @@ class Person:
     def bridge(s, o):
         """Trousers span the seat instead of following it: hollows behind are filled, nothing is drawn in."""
         a = co(o); N = normals(o); w = np.clip(weights(o, H.NAMES)[:, [H.NAMES.index(q) for q in ("hips", "thighL", "thighR")]].sum(1) * 1.4 - .4, 0, 1) * np.clip((s.J["hips"][1] - a[:, 1]) / (.05 * s.k) + .5, 0, 1); modify(o, "SMOOTH", factor=.5, iterations=60); d = np.maximum(((co(o) - a) * N).sum(1), 0) * w; setco(o, a + N * d[:, None]); modify(o, "SMOOTH", factor=.5, iterations=3)
+    def hang(s, o):
+        """An easy shirt falls straight from the chest: hollows in front are filled, nothing is drawn in."""
+        a = co(o); N = normals(o); w = np.clip(weights(o, H.NAMES)[:, [H.NAMES.index(q) for q in ("chest", "waist")]].sum(1) * 1.6 - .5, 0, 1) * np.clip(N[:, 1] * 2, 0, 1); modify(o, "SMOOTH", factor=.5, iterations=70); d = np.maximum(((co(o) - a) * N).sum(1), 0) * w; setco(o, a + N * d[:, None]); modify(o, "SMOOTH", factor=.5, iterations=6)
     def tuck(s, o, over, gap=.007, again=3):
         """What is worn underneath stays underneath."""
         b = BVHTree.FromPolygons([tuple(p) for p in co(over)], [list(f.vertices) for f in over.data.polygons]); c = co(o)
@@ -132,6 +138,7 @@ def top(s, name, m, sleeve, hem, off=.006, loose=.0, relax=8, sub=1, trim=None, 
     if cloth and not FAST: s.drape(o, pin, soft, stiff, slack=slack, ease=ease)
     else: s.fit(o); s.outside(o, .002)
     if over: s.outside(o, .006, over); s.press(o, .006, over, 1)
+    if name in ("blouse", "tee"): s.hang(o)
     s.hem(o)
     if over: s.tuck(over, o); s.objs.append(o); return o
 def bottoms(s, name, m, length, off=.005, loose=.0, relax=6, sub=1, cloth=True, taper=1., soft=.5, decorate=None, stiff=14., hold=.05, slack=.06, ease=.012):
@@ -223,17 +230,6 @@ def eyes(s, iris):
         for f in bm.faces:
             if f.normal.dot(f.calc_center_median() - Vector(c)) < 0: f.normal_flip()
         bm.to_mesh(me); bm.free(); smooth(o, 80); s.rigid(o, "head", inv=True)
-def shades(s, lens, frame_):
-    e, c, r = head_fit(s); q = B(); k = s.k; rows = []
-    for h, o_ in ((.021, .004), (.012, .0075), (0, .009), (-.012, .0075), (-.023, .003)):
-        rows.append([(S_(a) * (r[0] + .006), c[1] + C_(a) * (e[1] - c[1] + .030) - .012 * a * a + o_, e[2] + .002 + h * (1 - .30 * (abs(a) / 1.25) ** 3) - (.007 * math.exp(-(a / .12) ** 2) * -1 if h < -.01 else 0) * 1.6) for a in np.linspace(-1.22, 1.22, 27)])
-    q.loft(rows, lens, smooth=True, closed=False, caps=False); q.tube(rows[0], .0028, frame_, n=6)
-    for sg in (-1, 1): q.tube([rows[1][0 if sg < 0 else -1], (sg * (r[0] + .006), c[1] - .012, e[2] + .012), (sg * (r[0] + .001), c[1] - .045, e[2] - .008)], .0032, frame_, n=6)
-    o = q.obj("shades"); modify(o, "SOLIDIFY", thickness=.0015, offset=0); s.rigid(smooth(o, 45), "head", inv=True)
-def specs(s):
-    e, c, r = head_fit(s); q = B(); m = mat("specs", (.03, .025, .022), .35, .3)
-    for sg in (-1, 1): q.tube([(sg * .0315 + math.copysign(abs(C_(a)) ** .8, C_(a)) * .0225, e[1] + .0275 - abs(sg * .0315 + C_(a) * .02) ** 2 * 4, e[2] - .002 + math.copysign(abs(S_(a)) ** .8, S_(a)) * .0165) for a in np.linspace(0, math.tau, 21)[:-1]], .0014, m, n=5, closed=True); q.tube([(sg * .054, e[1] + .017, e[2] + .004), (sg * (r[0] + .004), e[1] - .02, e[2] + .004), (sg * (r[0] + .003), c[1] - .03, e[2] - .002)], .0014, m, n=5)
-    q.tube([(-.009, e[1] + .0275, e[2] + .002), (0, e[1] + .029, e[2] + .005), (.009, e[1] + .0275, e[2] + .002)], .0013, m, n=5); s.rigid(smooth(q.obj("specs"), 50), "head", inv=True)
 def hair(s, m, style, tie=None, seed=1):
     """Locks of hair hugging the skull below the helmet, plus a ponytail or bunches (bone 'tail')."""
     rnd = random.Random(seed); e, c, r = head_fit(s); k = s.k ** .6; q = B(); R0 = BVHTree.FromPolygons([tuple(p) for p in s.v[:13380]], s.faces); neck = s.j["neck"]
@@ -257,6 +253,40 @@ def hair(s, m, style, tie=None, seed=1):
             for t in np.linspace(0, 1, 9): g = (.012 + wd * math.sin(min(1, t * 1.5) * 1.75) * (1 - .55 * t)) if t > 0 else .008; p = root + out * (ln * .42 * (1 - (1 - min(1, t * 1.7)) ** 2) * (.62)) + np.array([0, 0, -ln * max(0, t - .06) ** 1.35]); P.append(p + np.array([C_(a) * rr * g + .003 * S_(t * 7 + wv), S_(a) * rr * g * .8 + .003 * C_(t * 6 + wv), 0]))
             w = rnd.uniform(.006, .009) * (1 if style == "pony" else .85); q.tube(P, [w * .7, w, w * 1.1, w * 1.1, w, w * .9, w * .7, w * .45, w * .1], m, n=5, sq=.55, caps=False)
         s.rigid(smooth(q.obj("tail_hair"), 70), "tail"); q = B(); q.tube([root + out * .012 + np.array([0, C_(a) * .3, 0]) * .0 + (np.cross(out, [0, 0, 1]) * C_(a) + np.array([0, 0, 1.]) * S_(a)) * .013 for a in np.linspace(0, math.tau, 11)[:-1]], .005, tie, n=6, closed=True); s.rigid(smooth(q.obj("tie"), 60), "tail")
+def long_hair(s, m, over, seed=4, low=.004):
+    """Loose hair to the shoulders: every lock falls from under the helmet and lies on whatever it meets. Roots follow the head, tips swing with 'tail'."""
+    rnd = random.Random(seed); e, c, r = head_fit(s); k = s.k ** .6; q = B(); W = []; tree = lambda o: BVHTree.FromPolygons([tuple(p) for p in co(o)], [list(f.vertices) for f in o.data.polygons]); solid = [(s.bvh(), .004)] + [(tree(o), .005) for o in over]; s.J["tail"] = s.at("head", np.array([0, c[1] - r[1] * .75, c[2] - .02 * s.k])); end = (s.J["uarmL"][2] + s.J["uarmR"][2]) / 2 + low; ear = s.at("head", c)
+    def clear(p, lift):
+        for _ in range(2):
+            for b, g in solid:
+                a, n, _, d = b.find_nearest(Vector(p))
+                if a is not None and d < .07 and (Vector(p) - a).dot(n) < g + lift: p = np.array(a + n * (g + lift))
+        return p
+    M = 112; NP = 10
+    for i in range(M):
+        a = math.radians(-20 + 220 * ((i * .618) % 1)); layer = (i % 3) / 2; side = abs(C_(a)); lift = (.001 + .009 * layer) * k
+        p = s.at("head", c + np.array([C_(a) * r[0] * 1.02, -S_(a) * r[1] * 1.02, .030 * s.k])); out = np.array([p[0] - ear[0], p[1] - ear[1], 0]); out /= np.linalg.norm(out); z1 = end + rnd.uniform(-.014, .012) * k + .012 * layer * k; n = p[2] - z1; sw = rnd.uniform(-.010, .010) * k; ph = rnd.uniform(0, 6); P = []; x = clear(p, lift)
+        for j in range(NP):
+            t = j / (NP - 1); P.append(x + np.array([S_(t * 5 + ph), C_(t * 4 + ph), 0]) * .0016 * k * t); x = clear(x + np.array([0, 0, -n / (NP - 1)]) + out * (.0045 * (1 - 2.1 * t)) * k + np.array([-out[1], out[0], 0]) * sw / NP, lift)
+        for _ in range(2): P = [P[0]] + [(P[j - 1] + 2 * P[j] + P[j + 1]) / 4 for j in range(1, NP - 1)] + [P[-1]]
+        w = rnd.uniform(.0130, .0225) * k; rs = []                # a flat lock: wide along the head, thin away from it
+        for j, f in enumerate((.85, 1, 1, 1, 1, 1, .97, .88, .66, .18)):
+            o_ = np.array([P[j][0] - ear[0], P[j][1] - ear[1], 0]); o_ /= np.linalg.norm(o_); o_ = o_ * .35 + out * .65; o_ /= np.linalg.norm(o_); u = np.array([-o_[1], o_[0], 0]); rs.append([P[j] + u * w * f * x + o_ * .0026 * k * f ** .5 * y for x, y in ((-1, -.3), (-.5, .75), (.0, 1), (.5, .75), (1, -.3))])
+        q.loft(rs, m, smooth=True); W += [.7 * max(0, j / (NP - 1) - .3) / .7 for j in range(NP) for _ in range(5)]
+    o = smooth(q.obj("hair"), 70)
+    for n_, f in (("head", lambda w: 1 - w), ("tail", lambda w: w)): g = o.vertex_groups.new(name=n_); [g.add([i], f(w), "REPLACE") for i, w in enumerate(W) if f(w) > 0]
+    s.objs.append(o)
+def harness(s, shirt, strap, clip):
+    """Shoulder straps to a buckle on the tummy, and a lap strap to each side."""
+    sb = BVHTree.FromPolygons([tuple(p) for p in co(shirt)], [list(f.vertices) for f in shirt.data.polygons]); near = lambda p, e=.004: (lambda h: h[0] + h[1] * e)(sb.find_nearest(Vector(p))); q = B(); up, fw = s.M["chest"][0] @ np.array([0, 0, 1.]), s.M["chest"][0] @ np.array([0, 1., 0]); k = s.k; ch = s.J["chest"]; bk = near(s.J["waist"] + fw * .3 + np.array([0, 0, .0]), .007)
+    def lay(P, w):
+        Q = [near(p) for p in curve(P, 6)]
+        for _ in range(6): Q = [Q[0]] + [near((Q[i - 1] + Q[i] * 2 + Q[i + 1]) / 4) for i in range(1, len(Q) - 1)] + [Q[-1]]
+        q.tube(Q, w, strap, n=6, sq=.28)
+    for sg in (-1, 1):
+        X = np.array([sg, 0, 0.]); top_ = s.J["neck"]; lay([ch + up * .06 * k - fw * .2 + X * .055 * k, top_ + X * .075 * k - fw * .03 + up * .05, top_ + X * .078 * k + fw * .06 + up * .02, ch + up * .02 * k + fw * .25 + X * .072 * k, np.array(bk) + X * .012], .0125)
+        hp = s.J["hips"]; lay([np.array(bk) + X * .012, (np.array(bk) + hp + X * .13 * k) / 2 + fw * .06, hp + X * .22 * k + up * .03], .0115)
+    q.box(bk, (.042, .014, .042), clip); s.cling(smooth(q.obj("straps"), 50))
 def rucksack(s, m, trim, dark, shirt):
     sb = BVHTree.FromPolygons([tuple(p) for p in co(shirt)], [list(f.vertices) for f in shirt.data.polygons]); k = s.k; q = B(); up = s.M["chest"][0] @ np.array([0, 0, 1.]); bk = s.M["chest"][0] @ np.array([0, -1., 0]); o_ = s.on(Vector(s.J["chest"] + bk * .3 + up * .02), .0); o_ = np.array(o_); rs = []
     sec = lambda z, w, d, t0=.004: [tuple(o_ + up * z + np.array([1., 0, 0]) * math.copysign(abs(C_(a)) ** .62, C_(a)) * w + bk * (t0 + d / 2 + math.copysign(abs(S_(a)) ** .62, S_(a)) * d / 2)) for a in np.linspace(0, math.tau, 21)[:-1]]
@@ -297,9 +327,9 @@ def socks(s, m, t):
     tight(s, "sock", m, g & (np.arange(len(s.v)) < 13380), .0022, cuts)
 def band(s, o, z0, z1, m, also=None):
     s.cut(o, (0, 0, z0), (0, 0, 1), clear=False); s.cut(o, (0, 0, z1), (0, 0, 1), clear=False); s.paintfaces(o, m, lambda c: (c[:, 2] > z0) & (c[:, 2] < z1) & (np.abs(c[:, 0]) < 9))
-def dress(s, name):
-    w = s.w; k = s.k; hm = mat("hair", srgb(w["hair"]), .48); tex = os.path.join(ROOT, "public", "textures", f"face_{name}.webp"); face.paint(s.v, srgb(w["tone"]), srgb(w["lips"]), srgb(w["hair"]), tex, sex=w["body"]["sex"], old=w.get("old", 0), child=w.get("child", False), brow=1.15 if w["body"]["sex"] > .5 else .85)
-    fm = mat("face", (1, 1, 1), .5); eyes(s, "#3a2015" if name != "ebike" else "#35231a")
+def dress(s, name, along=False):
+    w = s.w; k = s.k; hm = mat("hair", srgb(w["hair"]), .48); tex = os.path.join(ROOT, "public", "textures", f"face_{w['face']}.webp"); face.paint(s.v, srgb(w["tone"]), srgb(w["lips"]), srgb(w["hair"]), tex, sex=w["body"]["sex"], old=w.get("old", 0), child=w.get("child", False), brow=1.15 if w["body"]["sex"] > .5 else .85)
+    fm = mat("face", (1, 1, 1), .5); eyes(s, w["iris"])
     dark = mat("helmet_dark", (.022, .022, .026), .6); white = srgb("#f1efe8"); uw = lambda S: s.j["uarm" + S]
     def cuffs(m, a0, a1):
         def f(s, o):
@@ -307,33 +337,36 @@ def dress(s, name):
             def pick(c): r = np.zeros(len(c), bool); [r.__ior__(((c - s.j["uarm" + S]) @ (s.j["farm" + S] - s.j["uarm" + S]) / np.sum((s.j["farm" + S] - s.j["uarm" + S]) ** 2) > a0) & (np.sign(c[:, 0]) == sg) & (np.linalg.norm(np.cross(c - s.j["uarm" + S], s.j["farm" + S] - s.j["uarm" + S]), axis=1) < .085 * s.k * np.linalg.norm(s.j["farm" + S] - s.j["uarm" + S]))) for S, sg in (("L", -1), ("R", 1))]; return r
             s.paintfaces(o, m, pick)
         return f
-    if name == "cross":                                          # club cyclist
+    if name == "cross" and not along:                                          # club cyclist
         j, tr, sh = mat("jersey", white, .72), mat("jersey_trim", srgb("#1c6e8c"), .72), mat("shorts", srgb("#191d24"), .62)
         def deco(s, o): z = s.j["chest"][2] + .055; band(s, o, z, z + .075, tr); cuffs(tr, .60, 1)(s, o)
         low = bottoms(s, "bibs", sh, .74, off=.004, loose=.006, relax=4, cloth=False, decorate=None)
         top(s, "jersey", j, .70, -.015, off=.008, loose=.012, relax=8, sub=1, soft=1.5, flare=.008, neckz=.8, decorate=deco, stiff=22, slack=.0, hold=.12, over=low)
         pass; g, c = arms_from(s, .62); skin_mesh(s, fm, [(g, c), legs_from(s, .66)]); socks(s, mat("sock", white, .85), 1.62); shoes(s, mat("shoe", srgb("#e9e7e2"), .5), mat("sole", srgb("#24262a"), .7), tr, mat("lace", srgb("#24262a"), .8))
         fing = [i for i, q in enumerate(H.NAMES) if q[0] == "f" and q[1].isdigit() and (q[1] == "1" and q[2] == "3" or q[1] != "1" and q[2] in "23")]; tight(s, "glove", mat("glove", srgb("#20242b"), .75), (H.W[:, [i for i, q in enumerate(H.NAMES) if q.startswith("hand") or q[0] == "f" and q[1].isdigit()]].sum(1) > .45) & (H.W[:, fing].sum(1) < .5) & (np.arange(len(s.v)) < 13380), .0016, [])
-        helmet(s, mat("helmet", srgb("#f6f4ef"), .28), dark, "road"); shades(s, mat("lens", srgb("#2a1a12"), .06, .6), dark); hair(s, hm, "short", seed=3)
-    elif name == "ebike":                                        # a grandfather out for the day: gilet over a polo shirt
+        helmet(s, mat("helmet", srgb("#f6f4ef"), .28), dark, "road"); hair(s, hm, "short", seed=3)
+    elif name == "ebike" and not along:                                        # out for the day: gilet over a polo shirt
         po, gi = mat("polo", srgb("#dfe6ea"), .85), mat("jersey", srgb("#5d7f6e"), .8); tr = mat("trousers", srgb("#a89b84"), .88)
         low = bottoms(s, "trousers", tr, 1.93, off=.009, loose=.024, relax=10, taper=.75, soft=1.2, slack=.01, ease=.016)
         shirt = top(s, "polo", po, .84, -.17, off=.008, loose=.010, relax=10, flare=.022, soft=1., slack=.01, ease=.007, neckz=.9, over=low)
         gil = top(s, "gilet", gi, .10, -.005, off=.017, loose=.022, relax=14, soft=2., slack=.0, neckz=.75, flare=.006, stiff=16, ease=.017, over=low); s.outside(gil, .006, shirt); s.press(gil, .006, shirt, 1); s.outside(gil, .006, shirt); s.tuck(shirt, gil); s.tuck(low, gil, .012)
         pass; g, c = arms_from(s, .74); skin_mesh(s, fm, [(g, c)]); socks(s, mat("sock", srgb("#3b4249"), .9), 1.75); shoes(s, mat("shoe", srgb("#5b4636"), .6), mat("sole", srgb("#d9d2c4"), .8), mat("shoe_flash", srgb("#4a382b"), .6), mat("lace", srgb("#cfc6b4"), .85))
-        helmet(s, mat("helmet", srgb("#3b4a52"), .38), dark, "city"); specs(s); hair(s, hm, "short", seed=5)
-    elif name == "mamachari":                                    # a parent in linen
-        bl, tr = mat("jersey", srgb("#8fb1c9"), .9), mat("trousers", srgb("#e4dccb"), .9)
-        low = bottoms(s, "trousers", tr, 1.80, off=.009, loose=.032, relax=12, taper=.95, soft=1., slack=.015, stiff=12, ease=.018)
-        top(s, "blouse", bl, 1.42, .015, off=.010, loose=.028, relax=14, flare=.018, soft=1., slack=.015, ease=.015, neckz=.0, stiff=12, over=low)
-        pass; g, c = arms_from(s, 1.30); skin_mesh(s, fm, [(g, c), legs_from(s, 1.66)]); socks(s, mat("sock", srgb("#f4f3ee"), .9), 1.90); shoes(s, mat("shoe", srgb("#f0ede6"), .7), mat("sole", srgb("#f4f2ec"), .7), mat("shoe_flash", srgb("#c98f7c"), .7), mat("lace", srgb("#f8f6f0"), .85))
-        helmet(s, mat("helmet", srgb("#e8dcc6"), .5), mat("helmet_dark", srgb("#5b463a"), .7), "city"); hair(s, hm, "pony", mat("tie", srgb("#c4574c"), .8), seed=2)
+        helmet(s, mat("helmet", srgb("#3b4a52"), .38), dark, "city"); hair(s, hm, "short", seed=5)
+    elif name in ("mamachari", "cargo") and not along:           # a parent in an easy long-sleeved top and trousers
+        c1, c2, c3, c4 = ("#8fb1c9", "#e4dccb", "#f0ede6", "#e8dcc6") if name == "mamachari" else ("#b8694c", "#42546c", "#e6e2da", "#4a5358")
+        tp, tr = mat("jersey", srgb(c1), .9), mat("trousers", srgb(c2), .9)
+        low = bottoms(s, "trousers", tr, 1.88, off=.009, loose=.024, relax=10, taper=.80, soft=1.2, slack=.01, ease=.016)
+        top(s, "blouse", tp, 1.42, -.005, off=.010, loose=.020, relax=14, flare=.014, soft=1., slack=.012, ease=.013, neckz=.3, stiff=12, over=low)
+        g, c = arms_from(s, 1.30); skin_mesh(s, fm, [(g, c), legs_from(s, 1.74)]); socks(s, mat("sock", srgb("#f4f3ee"), .9), 1.70); shoes(s, mat("shoe", srgb(c3), .7), mat("sole", srgb("#f4f2ec"), .7), mat("shoe_flash", srgb("#7d8b94"), .7), mat("lace", srgb("#f8f6f0"), .85))
+        helmet(s, mat("helmet", srgb(c4), .45), mat("helmet_dark", srgb("#2c2e31"), .7), "city"); hair(s, hm, "short", seed=5 if name == "mamachari" else 3)
     else:
         te, sh, red = mat("jersey", srgb("#ff8dbb"), .88), mat("shorts", srgb("#d4407c"), .85), mat("jersey_trim", srgb("#c92f6c"), .8)
         low = bottoms(s, "shorts", sh, .86, off=.008, loose=.026, relax=10, soft=.8, slack=.01, ease=.016)
         tee = top(s, "tee", te, .80, -.03, off=.008, loose=.018, relax=10, flare=.020, soft=.8, slack=.01, ease=.012, neckz=.1, decorate=cuffs(red, .70, 1), over=low)
         g, c = arms_from(s, .66); skin_mesh(s, fm, [(g, c), legs_from(s, .72)]); socks(s, mat("sock", srgb("#f4f3ee"), .9), 1.60); shoes(s, mat("shoe", srgb("#f4f1ea"), .6), mat("sole", srgb("#f4f1ea"), .7), red, mat("lace", srgb("#ff8dbb"), .8))
-        helmet(s, mat("helmet", srgb("#ff6fa8"), .3), dark, "peak", trim=red); hair(s, hm, "bunches", mat("tie", srgb("#ffe1ec"), .7), seed=4); rucksack(s, mat("bag", srgb("#f8bcd4"), .8), mat("bag_trim", srgb("#c92f6c"), .8), dark, tee)
+        helmet(s, mat("helmet", srgb("#ff6fa8"), .3), dark, "peak", trim=red); long_hair(s, hm, [tee])
+        if along: harness(s, tee, mat("seat_strap", srgb("#1b1c1f"), .75), mat("seat_clip", srgb("#d9583b"), .45))
+        else: rucksack(s, mat("bag", srgb("#f8bcd4"), .8), mat("bag_trim", srgb("#c92f6c"), .8), dark, tee)
 KEEP = dict(jersey=.40, polo=.32, gilet=.36, tee=.35, blouse=.36, bibs=.32, trousers=.42, shorts=.46, skin_limb=.36, glove=.40, skin_head=.52, helmet=.62, hair=.6, tail_hair=.6, sock=.4, shades=.5, strap=.6, straps=.6, shoeL=.85, shoeR=.85)
 def thin(s):
     """Spend triangles where they show: drop what kit covers, collapse flat cloth, keep folds."""
@@ -346,8 +379,8 @@ def thin(s):
         me = o.data; mats = [set() for _ in me.vertices]; [mats[v].add(f.material_index) for f in me.polygons for v in f.vertices]; g = o.vertex_groups.new(name="thin"); g.add([i for i, q in enumerate(mats) if len(q) < 2], 1.0, "REPLACE")      # keep colour borders clean
         modify(o, "DECIMATE", ratio=KEEP[n], vertex_group="thin", vertex_group_factor=8); o.vertex_groups.remove(o.vertex_groups["thin"])
 HEADKIT = {"skin_head", "eyeL", "eyeR", "helmet", "strap", "shades", "specs", "hair", "tail_hair", "tie"}
-def build(name):
-    reset(); s = Person(name); dress(s, name); arm = bpy.data.armatures.new("rig"); ao = bpy.data.objects.new("rig", arm); bpy.context.scene.collection.objects.link(ao); activate(ao); bpy.ops.object.mode_set(mode="EDIT")
+def build(name, along=False):
+    reset(); s = Person(name, along); dress(s, name, along); arm = bpy.data.armatures.new("rig"); ao = bpy.data.objects.new("rig", arm); bpy.context.scene.collection.objects.link(ao); activate(ao); bpy.ops.object.mode_set(mode="EDIT")
     for n in OUTBONES: b = arm.edit_bones.new(n); p = Vector(s.J.get(n, s.J["head"])); b.head = p; b.tail = p + Vector((0, 0, .1)); b.roll = 0
     bpy.ops.object.mode_set(mode="OBJECT"); fold = lambda n: n if n in OUTBONES else "hand" + n[-1]; sets = {"head": [], "body": []}
     for o in s.objs:
@@ -375,7 +408,7 @@ def build(name):
     for n, p in s.pole.items(): e["pole_" + n] = f(p)
     for S in "LR": e["grip" + S] = f(s.bike["grip"][S])
     for S, sg in (("L", -1), ("R", 1)): e["pedal" + S] = f([sg * s.bike["pedal"], s.bike["bb"][1] + s.bike["crank"] * .25, s.bike["bb"][2] - s.bike["crank"] * .1])
-    e["eye"] = f(s.J["eye"]); e["k"] = s.k; bpy.data.objects.remove(bpy.data.objects.get("dummy")) if bpy.data.objects.get("dummy") else None; export("rider_" + name, export_skins=True, export_def_bones=False)
-    print(f"[rider_{name}] height {s.posed[:13380, 2].max():.2f}", s.info)
+    e["eye"] = f(s.J["eye"]); e["k"] = s.k; bpy.data.objects.remove(bpy.data.objects.get("dummy")) if bpy.data.objects.get("dummy") else None; out_ = ("passenger_" if along else "rider_") + name; export(out_, export_skins=True, export_def_bones=False)
+    print(f"[{out_}] height {s.posed[:13380, 2].max():.2f}", s.info)
 if __name__ == "__main__":
-    for n in (sys.argv[1:] or WHO): build(n)
+    for n in (sys.argv[1:] or [*WHO, *("+" + n for n in ALONG)]): build(n.lstrip("+"), n[0] == "+")

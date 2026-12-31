@@ -91,6 +91,13 @@ Newest at the bottom of each section. Status is *accepted* unless noted.
 - **A14. Stands are folded while riding** (owner's guidance). A test measures every bike.
 - **A15. Whatever is derived from the map keeps the map's terms, wherever it is stored.** The ships' lanes and yards (`src/core/sealanes.json`) are built into the script, not kept in
   `public/data`, so the notices, the README and the file itself name them. A test fails if the game imports a library that the notices don't carry.
+- **A16. Three people share the bicycles** (owner's guidance on who rides what, see CLAUDE.md). `tools/blender/rider.py` describes each once and fits them to every bicycle they use; each face is painted once
+  (`face_blond`, `face_dark`, `face_girl`). Everybody wears a helmet, and a test checks it. The sunglasses and spectacles went, because they hid the eyes. The earlier riders, among them the grandfather and the mother, are gone.
+- **A17. A child rides along on the mamachari and the cargo bike** (owner's guidance): a model of her own, `passenger_*`, sitting on fit points baked into the bicycle. She holds on, breathes, rocks with the road and looks about. The mamachari's
+  seat grew a fifth wider for her. She keeps her pink clothes; the harness replaces the rucksack.
+- **A18. The cargo bike is the long Dutch kind with a foam box in front** (`tools/blender/cargo.py`), without any maker's name or lettering (owner's guidance). Wheels of 26 and 20 inches and a weight of about 51 kg are published for bicycles of this
+  kind; wheelbase, box, tube runs, power and drag are *estimates*. Its front wheel turns on its own axis (`fork`), apart from the bars.
+- **A19. The models' share of the size budget went from 4500 to 5600 kB** for the fifth bicycle, its rider and the two passengers. The limit for the whole site stayed at 12 000 kB. About 780 kB of it is fetched only by those who find the cargo bike.
 
 ## Gameplay
 - **P1. Relax mode is the default.** The bike holds an easy pace; pedalling and steering are optional.
@@ -127,6 +134,8 @@ Newest at the bottom of each section. Status is *accepted* unless noted.
   time of day when the tab was closed there. Leaving a ride saves it once, on the way out, and nothing on those screens touches it afterwards. An hour already overwritten in an old save can't be recovered.
 - **P16. The bicycle on show rides along the shore** (owner's report: the wheels turned while it stood still). It starts on Ōmishima and rides as relax mode does, so wheels, pedals and road agree, and it keeps going when
   another bicycle is chosen. Beside railings the camera swings in behind it and stays on the path, so that no rail comes between. Nothing of this ride is saved or stamped.
+- **P17. The cargo bike is hidden** (owner's guidance). Holding either Shift key on the bicycle screen adds it to the choices; it stays there once chosen, and a saved ride on it continues like any other. It is loaded only when revealed or needed,
+  other riders never use it, and neither the README nor the page's description mentions it. Without a keyboard there is no way to reveal it.
 
 ## Testing and hosting
 - **T1. Tests run on every PR** (see T8), and again before each deploy. Pages gets the exact files that were tested.

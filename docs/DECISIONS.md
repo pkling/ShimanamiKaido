@@ -98,6 +98,10 @@ Newest at the bottom of each section. Status is *accepted* unless noted.
 - **A18. The cargo bike is the long Dutch kind with a foam box in front** (`tools/blender/cargo.py`), without any maker's name or lettering (owner's guidance). Wheels of 26 and 20 inches and a weight of about 51 kg are published for bicycles of this
   kind; wheelbase, box, tube runs, power and drag are *estimates*. Its front wheel turns on its own axis (`fork`), apart from the bars.
 - **A19. The models' share of the size budget went from 4500 to 5600 kB** for the fifth bicycle, its rider and the two passengers. The limit for the whole site stayed at 12 000 kB. About 780 kB of it is fetched only by those who find the cargo bike.
+- **A20. Nothing worn or grown passes through anything else** (owner's report: the child's hair came through the back of the mamachari's seat). She sat 6 cm deep in the backrest; the seat is now deeper and stands further back, clear of the
+  rider's heels, and `seated()` in `rider.py` fits her clothes, hair and harness to its surface. Long hair is cut, lock by lock, where it would meet cloth or bag with the head turned either way, and its tips drag behind the head (`DRAG`, the same number in
+  `rider.py` and `src/render/rider.ts`). It still reaches the shoulders, so at the far end of a turn a few tips may graze the cloth by millimetres. Hair ends above the collar and starts under the helmet's rim, socks end inside the shoe, hands rest on the
+  shorts, and the inside of a loose sleeve is drawn. `tests/assets/rider.test.ts` measures it on moving riders.
 
 ## Gameplay
 - **P1. Relax mode is the default.** The bike holds an easy pace; pedalling and steering are optional.

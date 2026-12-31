@@ -14,6 +14,8 @@ function frame(a: THREE.Vector3, b: THREE.Vector3, pole: THREE.Vector3, out: THR
 /** Where a tyre meets the road little light gets in, whatever the weather: a soft dark patch, darkest at the point of contact. */
 let patchMat: THREE.MeshBasicMaterial | undefined; const PATCH = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 function contact() { if (patchMat) return patchMat; const n = 64, d = new Uint8Array(n * n * 4); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const u = Math.hypot((x + 0.5) / n - 0.5, (y + 0.5) / n - 0.5) * 2; d[(y * n + x) * 4 + 3] = 255 * Math.max(0, 1 - u) ** 2; } const t = new THREE.DataTexture(d, n, n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return (patchMat = new THREE.MeshBasicMaterial({ map: t, color: 0, transparent: true, opacity: 0.75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -7 })); }
+/** How much of the head's turn the tips of long hair sit out (tools/blender/rider.py leaves room for just that). */
+const DRAG = 0.7;
 interface Limb { a: string; b: string; end: string; la: number; lb: number; pole: THREE.Vector3; invA: THREE.Matrix4; invB: THREE.Matrix4 }
 /** A skinned person whose joints can be turned: the rider, or a child who rides along. */
 class Figure {
@@ -36,7 +38,7 @@ class Figure {
   solve(l: Limb, a: THREE.Vector3, t: THREE.Vector3, pole: THREE.Vector3) { const d = V().subVectors(t, a); let L = d.length(); const mx = (l.la + l.lb) * 0.9985; if (L > mx) { d.multiplyScalar(mx / L); L = mx; } d.normalize(); const c = clamp((l.la * l.la + L * L - l.lb * l.lb) / (2 * l.la * L), -1, 1), p = V().copy(pole).addScaledVector(d, -pole.dot(d)).normalize(), k = V().copy(a).addScaledVector(d, l.la * c).addScaledVector(p, l.la * Math.sqrt(1 - c * c)), e = V().copy(a).addScaledVector(d, L); frame(a, k, p, this.T[l.a]).multiply(l.invA); frame(k, e, p, this.T[l.b]).multiply(l.invB); return e; }
   /** Where the hands, feet and joints are now, in the bicycle's own space (used by the tests). */
   joint(n: string) { return V().copy(this.J[n]).applyMatrix4(this.T[n]); }
-  /** Hair on a soft spring: lifted by the wind, swung by the head. */
+  /** Hair on a soft spring: lifted by the wind; the tips lie on the shoulders and drag behind when the head turns. */
   swing(dt: number, x: number, y: number, z: number) { const h = Math.min(dt, 0.04); this.tailV.addScaledVector(V(x, y, z).sub(this.tail), 60 * h).multiplyScalar(Math.exp(-6 * h)); this.tail.addScaledVector(this.tailV, h); this.turn('tail', 'head', -this.tail.x, this.tail.y, this.tail.z); }
   apply() { for (const [n, b] of this.bones) { b.o.matrix.multiplyMatrices(this.T[n], b.rest); b.o.matrixWorldNeedsUpdate = true; } }
 }
@@ -46,8 +48,8 @@ class Passenger {
   constructor(body: THREE.Object3D, label: string) { this.fig = new Figure(body, label); }
   update(dt: number, s: RiderPose) {
     const f = this.fig, t = (this.t += dt), breath = Math.sin(t * 1.7) * 0.008, look = Math.sin(t * 0.23) * 0.42 + Math.sin(t * 0.61 + 1) * 0.16;
-    f.turn('hips', null, 0, 0, -s.lean * 0.08, V(0, s.bump * 0.4, 0)); f.turn('waist', 'hips', breath * 0.5, 0, -s.lean * 0.08); f.turn('chest', 'waist', -breath, -look * 0.06, -s.lean * 0.08);
-    f.turn('neck', 'chest', breath * 0.5 + 0.02 * look * look, -look * 0.4, -s.lean * 0.1); f.turn('head', 'neck', Math.sin(t * 0.37) * 0.05 - s.bump * 2, -look * 0.6, -s.lean * 0.15 + look * 0.05); f.swing(dt, Math.min(0.12, s.v * 0.01) + Math.sin(t * 4.3) * 0.012 * Math.min(1, s.v / 4), -look * 0.2, Math.sin(t * 2.9) * 0.015);
+    f.turn('hips', null, 0, 0, -s.lean * 0.08, V(0, Math.max(0, s.bump) * 0.4, 0)); f.turn('waist', 'hips', breath * 0.5, 0, -s.lean * 0.08); f.turn('chest', 'waist', -breath, -look * 0.06, -s.lean * 0.08);
+    f.turn('neck', 'chest', breath * 0.5 + 0.02 * look * look, -look * 0.4, -s.lean * 0.1); f.turn('head', 'neck', Math.sin(t * 0.37) * 0.05 - s.bump * 2, -look * 0.6, -s.lean * 0.15 + look * 0.05); f.swing(dt, Math.min(0.04, s.v * 0.005) + Math.sin(t * 4.3) * 0.008 * Math.min(1, s.v / 4), look * DRAG, (s.lean * 0.25 - look * 0.05) * DRAG + Math.sin(t * 2.9) * 0.01);
     f.arms.forEach((l, i) => { const C = 'clav' + SIDES[i]; f.turn(C, 'chest', 0, 0, (i ? 1 : -1) * breath * 0.4); this.hold(l, C); }); f.legs.forEach((l) => this.hold(l, 'hips')); f.apply();
   }
   private hold(l: Limb, from: string) { const f = this.fig, to = f.J[l.end], e = f.solve(l, V().copy(f.J[l.a]).applyMatrix4(f.T[from]), to, l.pole); f.T[l.end].makeTranslation(e.x - to.x, e.y - to.y, e.z - to.z); }
@@ -86,7 +88,7 @@ export class Rider {
     F0.turn('hips', null, 0, sn * 0.022 * push, sn * 0.03 * push - s.lean * 0.12, V(sn * 0.007 * push * k, s.bump * 0.6, 0));
     F0.turn('waist', 'hips', -0.012 * this.effort + breath * 0.6, -sn * 0.012 * push, -sn * 0.022 * push - s.lean * 0.1); F0.turn('chest', 'waist', -0.02 * this.effort - breath, -sn * 0.018 * push - this.steerA * 0.12 - hands * 0.1, -sn * 0.012 * push - s.lean * 0.08);
     F0.turn('neck', 'chest', 0.016 * this.effort + breath * 0.5 + 0.02 * this.look * this.look, -this.look * 0.42 + this.steerA * 0.06, sn * 0.004 * push - s.lean * 0.12); F0.turn('head', 'neck', 0.016 * this.effort - s.bump * 1.5, -this.look * 0.58, -s.lean * 0.2 + this.look * 0.05); this.headWorld.copy(J.eye).applyMatrix4(T.head); if (F0.face) F0.face.visible = !s.firstPerson;
-    F0.swing(dt, Math.min(0.55, s.v * 0.035) + Math.sin(this.t * 5.1) * 0.02 * Math.min(1, s.v / 4), -this.look * 0.25, sn * 0.06 * push + Math.sin(this.t * 3.3) * 0.02);
+    F0.swing(dt, Math.min(0.55, s.v * 0.035) + Math.sin(this.t * 5.1) * 0.02 * Math.min(1, s.v / 4), this.look * DRAG, (s.lean * 0.32 - this.look * 0.05) * DRAG + sn * 0.03 * push + Math.sin(this.t * 3.3) * 0.015);
     // hands move with the bars
     const S = this.m2.makeRotationAxis(this.axis, -this.steerA), piv = N.steer.position, o = V().copy(piv).applyMatrix4(S); S.setPosition(piv.x - o.x, piv.y - o.y, piv.z - o.z);
     F0.arms.forEach((l, i) => {

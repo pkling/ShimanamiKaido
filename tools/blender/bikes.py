@@ -16,12 +16,16 @@ def curve(pts, n=6):
         a, b, c, d = P[i - 1:i + 3]
         for t in np.linspace(0, 1, n, endpoint=False): o.append(.5 * ((2 * b) + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
     return o + [P[-2]]
+def seat_path(y0, z0):
+    """Path of the tub: along the seat, round the corner, up the back; (y, z, half width, wing height, normal angle). rider.py fits the child to it."""
+    return [(y0 + .012, z0 + .062, .118, .035, 80), (y0 - .02, z0 + .058, .135, .075, 88), (y0 - .10, z0 + .048, .145, .125, 90), (y0 - .205, z0 + .045, .148, .15, 84), (y0 - .272, z0 + .062, .146, .16, 55), (y0 - .307, z0 + .115, .143, .155, 20), (y0 - .328, z0 + .20, .146, .145, 10), (y0 - .350, z0 + .30, .152, .135, 9), (y0 - .369, z0 + .385, .140, .12, 8), (y0 - .383, z0 + .44, .128, .125, 7), (y0 - .400, z0 + .52, .136, .165, 6), (y0 - .416, z0 + .61, .134, .165, 5), (y0 - .423, z0 + .67, .112, .12, 2), (y0 - .419, z0 + .70, .07, .05, -12)]
+WIDER = 1.2                                                      # wide enough for a six-year-old's hips
+SIT = (-.175, .150)                                              # hip joints from the front lip of the seat and the top of the rack
 def child_seat(y0, z0):
     """Rear child seat in the style sold for mamachari: deep moulded tub, winged headrest, leg shields, harness, grab bar.
     y0: front lip of the seat, z0: top of the rack. A generic design, not any maker's product."""
     shell = mat("seat_shell", srgb("#2f3136"), .5); pad = mat("seat_pad", srgb("#b9a283"), .9); pad2 = mat("seat_pad_dark", srgb("#6d5a47"), .9); strap = mat("seat_strap", srgb("#1b1c1f"), .75); clip = mat("seat_clip", srgb("#d9583b"), .45)
-    # path of the tub: along the seat, round the corner, up the back; (y, z, half width, wing height, normal angle)
-    path = [(y0 + .012, z0 + .062, .118, .035, 80), (y0 - .02, z0 + .058, .135, .075, 88), (y0 - .10, z0 + .048, .145, .125, 90), (y0 - .19, z0 + .045, .148, .15, 84), (y0 - .245, z0 + .062, .146, .16, 55), (y0 - .275, z0 + .115, .143, .155, 20), (y0 - .295, z0 + .20, .146, .145, 10), (y0 - .315, z0 + .30, .152, .135, 9), (y0 - .332, z0 + .385, .140, .12, 8), (y0 - .343, z0 + .44, .128, .125, 7), (y0 - .356, z0 + .51, .136, .165, 6), (y0 - .368, z0 + .59, .134, .165, 5), (y0 - .374, z0 + .645, .112, .12, 2), (y0 - .37, z0 + .675, .07, .05, -12)]
+    path = seat_path(y0, z0)
     def sheet(sel, inset, depth, m, trim=1.0, th=.011, off=.0):
         q = B(); rs = []
         for y, z, w, h, a in path[sel]:
@@ -33,27 +37,22 @@ def child_seat(y0, z0):
     q = B()
     for s in (-1, 1):                                            # leg shields and foot cups, outside the wheel
         rs = []
-        for y, z, d in ((y0 - .055, z0 + .05, .085), (y0 - .035, z0 - .03, .085), (y0 - .01, z0 - .12, .08), (y0 + .01, z0 - .20, .085), (y0 + .015, z0 - .262, .105)):
+        for y, z, d in ((y0 - .055, z0 + .05, .085), (y0 - .046, z0 - .02, .095), (y0 - .042, z0 - .10, .115), (y0 - .040, z0 - .17, .135), (y0 - .040, z0 - .227, .1455)):
             x0, x1 = .088, .178; rs.append([(s * x, yy, z) for x, yy in ((x1 - .006, y + d * .62), (x1, y + d * .2), (x1, y - d * .55), (x1 - .02, y - d * .72), (x0 + .02, y - d * .72), (x0, y - d * .55), (x0, y + d * .2), (x0 + .004, y + d * .62))])
         q.loft(rs, shell, smooth=True, closed=False, caps=False)
-        q.box((s * .133, y0 + .012, z0 - .262), (.092, .155, .014), shell); q.box((s * .133, y0 + .082, z0 - .247), (.092, .012, .036), shell)
-        q.box((s * .133, y0 + .045, z0 - .205), (.094, .022, .004), strap, rx=.5)                         # foot strap
+        q.box((s * .133, y0 - .042, z0 - .227), (.092, .215, .014), shell); q.box((s * .133, y0 + .060, z0 - .214), (.092, .010, .032), shell)
+        q.tube(curve([(s * .092, y0 + .012, z0 - .205), (s * .100, y0 + .006, z0 - .160), (s * .133, y0 + .002, z0 - .148), (s * .166, y0 + .006, z0 - .160), (s * .174, y0 + .012, z0 - .205)], 4), .009, strap, n=6, sq=.25)                         # foot strap
     ob.append(modify(smooth(q.obj("seat_legs"), 50), "SOLIDIFY", thickness=.006, offset=0))
     q = B(); n0 = z0 + .10
-    q.tube(curve([(-.142, y0 - .10, z0 + .17), (-.135, y0 - .02, z0 + .215), (-.07, y0 + .03, z0 + .235), (.07, y0 + .03, z0 + .235), (.135, y0 - .02, z0 + .215), (.142, y0 - .10, z0 + .17)], 5), .0125, strap, n=8)     # grab bar
-    for s in (-1, 1):                                            # five-point harness lying on the pad
-        q.tube(curve([(s * .038, y0 - .305, z0 + .375), (s * .045, y0 - .272, z0 + .30), (s * .04, y0 - .240, z0 + .20), (s * .018, y0 - .205, z0 + .125)], 4), .013, strap, n=6, sq=.22)
-        q.tube(curve([(s * .125, y0 - .20, z0 + .085), (s * .07, y0 - .185, z0 + .10), (s * .018, y0 - .20, z0 + .118)], 3), .012, strap, n=6, sq=.25)
-        q.box((s * .043, y0 - .256, z0 + .262), (.034, .012, .02), clip)
-        q.box((s * .06, y0 - .16, z0 + .018), (.02, .26, .036), shell)                                     # feet of the seat on the rack
-    q.box((0, y0 - .195, z0 + .117), (.05, .014, .046), clip); q.lathe([(0, .008), (.011, .008), (.012, 0)], strap, at=(0, y0 - .195, z0 + .117), axis="Y", n=12)
-    q.box((0, y0 - .383, z0 + .53), (.10, .006, .035), mat("reflector", (.8, .02, .02), .25, 0, emit=(.5, .01, .01)))
+    q.tube(curve([(-.142, y0 - .10, z0 + .17), (-.139, y0 - .02, z0 + .222), (-.07, y0 + .03, z0 + .247), (.07, y0 + .03, z0 + .247), (.139, y0 - .02, z0 + .222), (.142, y0 - .10, z0 + .17)], 5), .0125, strap, n=8)     # grab bar
+    for s in (-1, 1): q.box((s * .06, y0 - .16, z0 + .018), (.02, .26, .036), shell)                       # feet of the seat on the rack (the harness comes with the child, who wears it)
+    q.box((0, y0 - .414, z0 + .53), (.10, .006, .035), mat("reflector", (.8, .02, .02), .25, 0, emit=(.5, .01, .01)))
     for i, w in enumerate((.15, .165, .165, .15)):                # slots and ribs down the back
-        z = z0 + .20 + i * .052; y = y0 - .299 - (z - z0 - .2) * .195; q.box((0, y - .006, z), (w, .008, .016), strap, rx=-.19)
-    for s in (-1, 1): q.tube(curve([(s * .105, y0 - .293, z0 + .13), (s * .112, y0 - .327, z0 + .30), (s * .095, y0 - .350, z0 + .43), (s * .10, y0 - .372, z0 + .56)], 4), .008, shell, n=6)
+        z = z0 + .20 + i * .052; y = y0 - .334 - (z - z0 - .2) * .195; q.box((0, y - .006, z), (w, .008, .016), strap, rx=-.19)
+    for s in (-1, 1): q.tube(curve([(s * .105, y0 - .328, z0 + .13), (s * .112, y0 - .362, z0 + .30), (s * .095, y0 - .390, z0 + .43), (s * .10, y0 - .415, z0 + .56)], 4), .008, shell, n=6)
     ob.append(smooth(q.obj("seat_kit"), 45))
-    for o in ob:                                                 # wide enough for a six-year-old's hips
-        for v in o.data.vertices: v.co.x *= 1.2
+    for o in ob:
+        for v in o.data.vertices: v.co.x *= WIDER
     return ob
 def passenger(hip, hold, foot):
     """Where a child sits: hip joints, hands and soles (the right-hand one of each pair)."""
@@ -152,7 +151,7 @@ def build(name, p):
         m0 = ht - hd * .03; fr.tube([m0.lerp(topc, .25), m0.lerp(topc, .75)], .03, acc, n=12)
     body = smooth(fr.obj("body"), 35)
     if k == "mamachari":
-        activate(body); parts = child_seat(rear.y + .07, zt); [o.select_set(True) for o in parts]; body.select_set(True); bpy.context.view_layer.objects.active = body; bpy.ops.object.join()
+        activate(body); parts = child_seat(rear.y + .045, zt); [o.select_set(True) for o in parts]; body.select_set(True); bpy.context.view_layer.objects.active = body; bpy.ops.object.join()
     # ---- steering assembly, pivot on the axis at the crown
     piv = hb; sg = B(); lo = lambda q: Vector(q) - piv
     susp = k == "kids"
@@ -216,7 +215,7 @@ def build(name, p):
         smooth(q.obj(nm, crank, (s * .08, 0, -s * cl)), 35)
     empty("hip", st + Vector((0, .0, .075 if k != "kids" else .05))); 
     for s, nm in ((-1, "gripL"), (1, "gripR")): e = empty(nm, grips[s], steer); d_ = (hp[0 if s < 0 else -1] - hp[1 if s < 0 else -2]).normalized(); e["dir"] = [d_.x, d_.z, -d_.y]    # along the bar, outward
-    if k == "mamachari": passenger((0, rear.y - .150, zt + .118), (.052, rear.y + .10, zt + .237), (.158, rear.y + .085, zt - .252))
+    if k == "mamachari": passenger((0, rear.y + .045 + SIT[0], zt + SIT[1]), (.052, rear.y + .075, zt + .249), (.158, rear.y + .054, zt - .217))
     ob = [o for o in bpy.data.objects if o.type == "MESH"]; bake_ao([body], .35, 16, .45, point=True); export("bike_" + name)
 if __name__ == "__main__":
     import cargo

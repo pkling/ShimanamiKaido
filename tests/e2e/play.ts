@@ -1,5 +1,5 @@
 import { expect, test as base, type Page } from '@playwright/test';
-type G = { mode: string; paint: number; pals: { s: number; v: number; want: number; lateral: number; dir: number }[]; store: { length: number }; state(): { mode: string; s: number; v: number; lateral: number; dir: string; bike: string; hour: number; frames: number; auto: boolean; stats: { calls: number; tris: number }; save: { settings: Record<string, unknown>; stamps: Record<string, number> } }; debugGo(o: object): Promise<void>; world: { info: { bridges: { id: string; s: [number, number] }[] } } };
+type G = { mode: string; paint: number; pals: { s: number; v: number; want: number; lateral: number; dir: number }[]; store: { length: number }; state(): { mode: string; s: number; v: number; lateral: number; dir: string; bike: string; hour: number; frames: number; auto: boolean; stats: { calls: number; tris: number }; save: { settings: Record<string, unknown>; stamps: Record<string, number> } }; debugGo(o: object): Promise<void>; world: { scene: { getObjectByName(n: string): unknown }; info: { bridges: { id: string; s: [number, number] }[] } } };
 declare global { interface Window { __game: G } }
 /** Fails any test in which the page logs an error, throws, or asks for something that isn't there. */
 export const test = base.extend<{ clean: string[] }>({

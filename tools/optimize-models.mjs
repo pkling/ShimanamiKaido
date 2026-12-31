@@ -16,7 +16,7 @@ for (const f of readdirSync(src).filter((f) => f.endsWith('.glb')).sort()) {
     for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) { const a = p.getAttribute('POSITION'), v = a.getArray(); for (let i = 0; i < v.length; i++) v[i] = Math.round(v[i] * 8192) / 8192; a.setArray(v); }  // an eighth of a millimetre: the spare bits pack away
     await doc.transform(dedup(), prune({ keepLeaves: true, keepExtras: true, keepAttributes: true /* leaf UVs: the texture is applied at runtime */ }), weld(), reorder({ encoder: MeshoptEncoder, target: 'size' }), quantize({ pattern: /^(NORMAL|TEXCOORD|COLOR)/, quantizeNormal: 10, quantizeColor: 8 }));
     doc.createExtension(KHRMeshQuantization).setRequired(true); doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
-  } else if (f.startsWith('rider_')) {
+  } else if (/^(rider|passenger)_/.test(f)) {
     // Riders carry their joint positions in extras, so the skin itself can be quantised.
     await doc.transform(dedup(), prune({ keepLeaves: true, keepExtras: true, keepAttributes: true }), weld(), meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 14, quantizeNormal: 10, quantizeColor: 8, quantizeTexcoord: 12, quantizeWeight: 8 }));
   } else await doc.transform(dedup(), prune({ keepLeaves: true, keepExtras: true, keepAttributes: true }), weld(), meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: f.startsWith('bridge') ? 16 : 14, quantizeNormal: 10, quantizeColor: 8, quantizeTexcoord: 12 }));

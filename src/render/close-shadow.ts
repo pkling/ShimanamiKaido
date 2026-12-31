@@ -2,7 +2,7 @@
  *  from their shadows by some 20 cm. This one holds the bicycle and rider alone, a few millimetres to the pixel; every lit material reads it. */
 import * as THREE from 'three';
 import { shared } from './shared';
-/** Half the width of the map, m: enough for the longest bicycle and the tallest rider. */
+/** Half the width of the map, m: enough for an ordinary bicycle and the tallest rider. A longer one says so in `userData.reach`. */
 export const REACH = 1.3;
 const MID = new THREE.Vector3(0, 0.85, 0);
 /** Light axes with z toward the sun, and the matrix from camera-relative positions to shadow map coordinates (z: depth). */
@@ -17,8 +17,8 @@ export class CloseShadow {
     this.scene.overrideMaterial = new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false }); this.cam.matrixAutoUpdate = false; // far sides cast, so that lit skin and cloth do not shade themselves in stripes
   }
   render(rider: THREE.Object3D | null, sun: THREE.Vector3, camera: THREE.Vector3) {
-    shared.uCloseOn.value = rider ? 1 : 0; if (!rider) return; const c = rider.position.clone().add(MID), f = lightFrame(c, sun, camera); shared.uCloseM.value.copy(f.toMap);
-    this.cam.matrix.makeBasis(f.x, f.y, sun).setPosition(c.addScaledVector(sun, REACH)); this.cam.matrixWorldNeedsUpdate = true; this.scene.children = [rider]; // lent, not moved: it stays in the world's scene
+    shared.uCloseOn.value = rider ? 1 : 0; if (!rider) return; const c = rider.position.clone().add(MID), reach = (rider.userData.reach as number | undefined) ?? REACH, f = lightFrame(c, sun, camera, reach); if (this.cam.right !== reach) { this.cam.left = this.cam.bottom = -reach; this.cam.right = this.cam.top = reach; this.cam.far = 2 * reach; this.cam.updateProjectionMatrix(); } shared.uCloseM.value.copy(f.toMap);
+    this.cam.matrix.makeBasis(f.x, f.y, sun).setPosition(c.addScaledVector(sun, reach)); this.cam.matrixWorldNeedsUpdate = true; this.scene.children = [rider]; // lent, not moved: it stays in the world's scene
     const r = this.r, old = r.getRenderTarget(); r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, this.cam); r.setRenderTarget(old); this.scene.children = [];
   }
 }

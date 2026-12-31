@@ -1,11 +1,11 @@
 /** The rider's own view: whichever way they look, their clothes are seen from outside, never from within. */
 import * as THREE from 'three';
 import { beforeAll, expect, it } from 'vitest';
-import { BIKE_IDS } from '../../src/core/bikes';
+import { BIKE_IDS, modelsOf } from '../../src/core/bikes';
 import type { Assets } from '../../src/render/assets';
 import { Rider } from '../../src/render/rider';
 import { furnish } from '../world';
-let A: Assets; beforeAll(async () => { A = await furnish(BIKE_IDS.flatMap((b) => [`bike_${b}`, `rider_${b}`])); }, 30_000);
+let A: Assets; beforeAll(async () => { A = await furnish(BIKE_IDS.flatMap(modelsOf)); }, 30_000);
 /** The clothed body as it is posed now, without the parts hidden in this view. */
 function worn(r: Rider) {
   r.root.updateMatrixWorld(true); const out: THREE.Mesh[] = [], v = new THREE.Vector3();

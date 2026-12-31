@@ -1,3 +1,4 @@
+import { FACES } from '../core/bikes';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -17,19 +18,21 @@ function weave() {
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const dx = at(x - 1, y) - at(x + 1, y), dy = at(x, y - 1) - at(x, y + 1), l = Math.hypot(dx, dy, 1), i = (y * n + x) * 4; d[i] = 127.5 + (127.5 * dx) / l; d[i + 1] = 127.5 + (127.5 * dy) / l; d[i + 2] = 127.5 + 127.5 / l; d[i + 3] = 255; }
   cloth = new THREE.DataTexture(d, n, n); cloth.wrapS = cloth.wrapT = THREE.RepeatWrapping; cloth.repeat.set(6, 6); cloth.magFilter = THREE.LinearFilter; cloth.minFilter = THREE.LinearMipmapLinearFilter; cloth.generateMipmaps = true; cloth.anisotropy = 8; cloth.needsUpdate = true; return cloth;
 }
+const faceOf = (model: string): string | undefined => (model.startsWith('passenger_') ? FACES.passenger : (FACES as Record<string, string>)[model]);
 export class Assets {
   private gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); private mats = new Map<string, THREE.MeshStandardMaterial>(); models = new Map<string, THREE.Group>(); done = 0; total = 0; onProgress: (f: number) => void = () => {};
   async bytes(path: string) { this.total++; const r = await fetch(url(path)); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); const b = await r.arrayBuffer(); this.tick(); return b; }
   private tick() { this.done++; this.onProgress(this.done / this.total); }
   async texture(path: string, srgb = true) { this.total++; const t = await new THREE.TextureLoader().loadAsync(url(path)); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; this.tick(); return t; }
+  private faces = new Map<string, Promise<THREE.Texture>>(); private face(who: string) { let t = this.faces.get(who); if (!t) { t = this.texture(`textures/face_${who}.webp`).then((q) => { q.flipY = false; return q; }); this.faces.set(who, t); } return t; }
   async load(name: string) {
-    const hit = this.models.get(name); if (hit) return hit; this.total++; const skin = name.startsWith('rider_') ? await this.texture(`textures/face_${name.slice(6)}.webp`) : null; if (skin) skin.flipY = false; this.adopt(name, (await this.gl.loadAsync(url(`models/${name}.glb`))).scene, skin); this.tick(); return this.models.get(name)!;
+    const hit = this.models.get(name); if (hit) return hit; this.total++; const who = faceOf(name), skin = who ? await this.face(who) : null; this.adopt(name, (await this.gl.loadAsync(url(`models/${name}.glb`))).scene, skin); this.tick(); return this.models.get(name)!;
   }
   /** Take in a parsed model. Apart from loading, so that tests can furnish the world from disk. */
   adopt(name: string, g: THREE.Group, skin: THREE.Texture | null = null) {
     g.updateMatrixWorld(true);
     // one shared material per Blender material name, so draw state and tweaks stay consistent
-    g.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const src = m.material as THREE.MeshStandardMaterial, vc = !!m.geometry.attributes.color, k = src.name + (vc ? '|c' : '') + '|' + src.color.getHexString() + (src.name === 'face' ? name : ''); let t = this.mats.get(k); if (!t) { t = new THREE.MeshStandardMaterial({ name: src.name, color: src.color, roughness: src.roughness, metalness: src.metalness, emissive: src.emissive, emissiveIntensity: 1, vertexColors: vc }); if (skin && src.name === 'face') t.map = skin; if (src.name === 'rubber') { t.polygonOffset = true; t.polygonOffsetFactor = -4; t.polygonOffsetUnits = -8; } // the road is drawn with an offset too; keep tyres on top of it
+    g.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const src = m.material as THREE.MeshStandardMaterial, vc = !!m.geometry.attributes.color, k = src.name + (vc ? '|c' : '') + '|' + src.color.getHexString() + (src.name === 'face' ? (faceOf(name) ?? name) : ''); let t = this.mats.get(k); if (!t) { t = new THREE.MeshStandardMaterial({ name: src.name, color: src.color, roughness: src.roughness, metalness: src.metalness, emissive: src.emissive, emissiveIntensity: 1, vertexColors: vc }); if (skin && src.name === 'face') t.map = skin; if (src.name === 'rubber') { t.polygonOffset = true; t.polygonOffsetFactor = -4; t.polygonOffsetUnits = -8; } // the road is drawn with an offset too; keep tyres on top of it
       if (CLOTH.has(src.name)) { t.normalMap = weave(); t.normalScale.set(0.34, 0.34); } this.mats.set(k, t); } m.material = t; });
     this.models.set(name, g);
   }

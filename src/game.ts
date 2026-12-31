@@ -16,6 +16,8 @@ import { World } from './render/world';
 import { Chart } from './ui/map';
 import { UI } from './ui/ui';
 type Mode = 'boot' | 'title' | 'garage' | 'ride' | 'pause' | 'photo' | 'arrived';
+/** The modes in which `hour` is the ride's own time of day. */
+const RIDING: ReadonlySet<Mode> = new Set<Mode>(['ride', 'pause', 'photo', 'arrived']);
 const FLOW = 6; // game hours pass six times faster than real ones
 interface Pal extends Traveller { rider: Rider; want: number; st: RideState; waved: boolean }
 
@@ -69,7 +71,8 @@ export class Game {
   private toggleAuto() { this.auto = !this.auto; this.ui.toast(this.auto ? T().toast.relax : T().toast.yours, 2.2); }
   private nextCam() { const s = this.store.data.settings; s.camera = (s.camera + 1) % 4; this.snapCam = s.camera !== 3; this.ui.toast(T().toast.cams[s.camera], 1.6); }
   private bell() { this.sound.bell(); this.rider?.ringBell(); for (const p of this.pals) p.rider.ringBell(); }
-  private persist() { const r = this.cur; if (r && this.mode !== 'boot') { r.hour = this.hour; r.updated = Date.now(); this.store.write(); } }
+  /** Only from a ride: the title and the bicycle screen borrow `hour` for their own light, while `cur` is still the ride just left. */
+  private persist() { const r = this.cur; if (r && RIDING.has(this.mode)) { r.hour = this.hour; r.updated = Date.now(); this.store.write(); } }
   // ------------------------------------------------------------------ input
   private input() {
     addEventListener('keydown', (e) => { if (e.metaKey || e.ctrlKey || e.altKey) return; const k = e.code, tag = (e.target as HTMLElement).tagName; if (tag === 'SELECT' || tag === 'INPUT') return; if (this.mode === 'ride' && ['Space', 'ArrowUp', 'ArrowDown'].includes(k)) e.preventDefault(); if (e.repeat) return; this.keys.add(k); if (this.mode === 'ride') { if (k === 'Space') this.toggleAuto(); else if (k === 'KeyC') this.nextCam(); else if (k === 'KeyB') this.bell(); else if (k === 'KeyP') this.photoMode(true); else if (k === 'KeyM') this.ui.map(); else if (k === 'KeyH') { this.hudOn = !this.hudOn; this.store.data.settings.hud = this.hudOn; this.ui.toggleHud(this.hudOn); } else if (k === 'Escape' && !this.ui.seekCancel()) this.pause(); } else if (k === 'Escape') { if (this.mode === 'pause') this.unpause(); else if (this.mode === 'photo') this.photoMode(false); } });

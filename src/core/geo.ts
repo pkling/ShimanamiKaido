@@ -14,10 +14,11 @@ export async function gunzip(buf: ArrayBuffer): Promise<ArrayBuffer> {
 }
 
 export class Route {
-  readonly n: number; readonly step: number; readonly length: number;
+  readonly n: number; readonly step: number; readonly length: number; private share: Float32Array;
   /** flag: 0 ground, 1..9 bridge index + 1, 100 viaduct. path: 1 = dedicated cycle path, 0 = shared road. */
   constructor(readonly x: Float32Array, readonly z: Float32Array, readonly h: Float32Array, readonly flag: Uint8Array, readonly path: Uint8Array, step: number) {
     this.n = x.length; this.step = step; this.length = (this.n - 1) * step;
+    let a = Float32Array.from(path); for (let k = 0; k < 2; k++) { const b = a; a = b.map((_, i) => { let v = 0; for (let j = -3; j <= 3; j++) v += b[clamp(i + j, 0, this.n - 1)]; return v / 7; }); } this.share = a;
   }
   static decode(buf: ArrayBuffer) {
     const [n, step] = new Float32Array(buf, 0, 2), f = new Float32Array(buf, 8, n * 3), z = f.slice(n, 2 * n).map((v) => -v), o = 8 + 12 * n;
@@ -40,7 +41,9 @@ export class Route {
   }
   /** Smoothed gradient the legs feel, over about a bicycle and a half. */
   gradeAt(s: number) { const a = this.at(s - 10), b = this.at(s + 10); return (b.h - a.h) / Math.max(1, Math.min(s + 10, this.length) - Math.max(s - 10, 0)); }
-  widthAt(s: number) { let w = 0; for (const o of [-16, -8, 0, 8, 16]) w += this.path[this.index(clamp(s + o, 0, this.length))] ? 3.0 : 6.0; return w / 5; }
+  /** How much of a dedicated cycle path this is: 1 path, 0 shared road, eased from one to the other over 48 m. */
+  shareAt(s: number) { s = clamp(s, 0, this.length); const i = this.index(s); return clamp(this.cat(this.share, i, s / this.step - i), 0, 1); }
+  widthAt(s: number) { return 6 - 3 * this.shareAt(s); }
 }
 
 export class Terrain {
@@ -81,13 +84,44 @@ export class Terrain {
   }
 }
 
+/** Half width of a side road by map class, m. */
+export const SIDE_HALF = [0, 3.4, 3.1, 2.8, 2.2, 1.9, 1.6, 1.3];
+const BED = 24;
 /** Fast nearest-point lookups on the route, and the cut-and-fill they impose on the ground. */
 export class Earthworks {
   private cells = new Map<number, number[]>(); private C = 48;
   private wide = new Map<number, number[]>(); // expressway segments
-  constructor(readonly route: Route, readonly terrain: Terrain, private motorways: Lines | null = null) {
+  private beds = new Map<number, number[]>(); private bed: number[] = []; // side roads near the route: x, z, height at both ends, half width
+  constructor(readonly route: Route, readonly terrain: Terrain, private motorways: Lines | null = null, roads: Lines | null = null) {
     const put = (m: Map<number, number[]>, x: number, z: number, i: number) => { const k = this.key(x, z), a = m.get(k); if (!a) m.set(k, [i]); else if (a[a.length - 1] !== i) a.push(i); }; for (let i = 0; i < route.n; i++) put(this.cells, route.x[i], route.z[i], i);
     if (motorways) { const [X, , Z] = motorways.xyz; for (let k = 0; k < motorways.count; k++) for (let i = motorways.start[k]; i < motorways.start[k + 1] - 1; i++) { put(this.wide, X[i], Z[i], i); put(this.wide, X[i + 1], Z[i + 1], i); } }
+    if (roads) this.layBeds(roads);
+  }
+  /** Side roads near the route get a level bed of their own instead of lying on the slope: ground heights along each, eased, and tied to the cycle path where one runs right beside it. */
+  private layBeds(l: Lines) {
+    const [X, , Z] = l.xyz, id = new Map<string, number>(), px: number[] = [], pz: number[] = [], aim: number[] = [], hold: number[] = [], link: number[][] = [], segs: [number, number, number][] = [];
+    const node = (x: number, z: number, tx: number, tz: number, half: number) => {
+      const name = `${Math.round(x * 10)}:${Math.round(z * 10)}`; let n = id.get(name); if (n !== undefined) return n; n = px.length; id.set(name, n); px.push(x); pz.push(z); link.push([]);
+      const g = this.nearest(x, z, true), at = (o: number) => this.height(x - tz * o, z + tx * o), own = (at(-half) + at(0) + at(half)) / 3; let y = own, w = 1;
+      if (g.i >= 0) { const gap = Math.sqrt(g.d2) - half - (this.route.path[g.i] ? 1.5 : 3), R = this.route, ax = R.x[g.i + 1] - R.x[g.i], az = R.z[g.i + 1] - R.z[g.i], along = Math.abs(ax * tx + az * tz) / Math.hypot(ax, az), k = 1 + 2 * smoothstep(0.85, 0.95, along) * (1 - smoothstep(1.5, 4, gap)) /* side by side: one level, however steep the slope */, beside = (1 - smoothstep(1.5, 10, gap)) * (1 - smoothstep(4 * k, 7 * k, Math.abs(this.terrain.natural(x, z) - g.h))); y = lerp(own, g.h - 0.12, beside); w = 1 + 30 * beside; } aim.push(y); hold.push(w); return n;
+    };
+    for (let k = 0; k < l.count; k++) for (let i = l.start[k], half = SIDE_HALF[l.cls[k]] ?? 2; i < l.start[k + 1] - 1; i++) {
+      const dx = X[i + 1] - X[i], dz = Z[i + 1] - Z[i], L = Math.hypot(dx, dz); if (L < 0.01) continue; const n = Math.ceil(L / 6), on = (q: number) => [true, false].some((g) => this.nearest(X[i] + (dx * q) / n, Z[i] + (dz * q) / n, g).d2 < (g ? 3600 : 900)); let last = on(0);
+      for (let q = 0; q < n; q++) { const next = on(q + 1); if (last || next) { const a = node(X[i] + (dx * q) / n, Z[i] + (dz * q) / n, dx / L, dz / L, half), b = node(X[i] + (dx * (q + 1)) / n, Z[i] + (dz * (q + 1)) / n, dx / L, dz / L, half); if (a !== b) { link[a].push(b); link[b].push(a); segs.push([a, b, half]); } } last = next; }
+    }
+    for (const [a, b, half] of segs) { const o = this.bed.length; this.bed.push(px[a], pz[a], 0, px[b], pz[b], 0, half); const r = 20, C = BED; for (let u = Math.floor((Math.min(px[a], px[b]) - r) / C); u <= Math.floor((Math.max(px[a], px[b]) + r) / C); u++) for (let v = Math.floor((Math.min(pz[a], pz[b]) - r) / C); v <= Math.floor((Math.max(pz[a], pz[b]) + r) / C); v++) { const k = u * 100003 + v, c = this.beds.get(k); if (c) c.push(o); else this.beds.set(k, [o]); } }
+    // a road that ends on another one arrives at its height
+    const meets: [number, number, number, number][] = [], S = this.bed; for (let n = 0; n < px.length; n++) if (link[n].length === 1) { let best = 1, m: [number, number, number, number] | null = null; for (const o of this.beds.get(Math.floor(px[n] / BED) * 100003 + Math.floor(pz[n] / BED)) ?? []) { const [a, b] = segs[o / 7]; if (a === n || b === n) continue; const dx = S[o + 3] - S[o], dz = S[o + 4] - S[o + 1], t = clamp(((px[n] - S[o]) * dx + (pz[n] - S[o + 1]) * dz) / (dx * dx + dz * dz), 0, 1), d = Math.hypot(px[n] - S[o] - dx * t, pz[n] - S[o + 1] - dz * t) / S[o + 6]; if (d < best) { best = d; m = [n, a, b, t]; } } if (m) meets.push(m); }
+    const y = Float64Array.from(aim); for (let t = 0; t < 60; t++) { for (let n = 0; n < y.length; n++) { let v = 0; for (const m of link[n]) v += y[m]; if (link[n].length) y[n] = ((8 * v) / link[n].length + hold[n] * aim[n]) / (8 + hold[n]); } for (const [n, a, b, u] of meets) y[n] = lerp(y[a], y[b], u); }
+    segs.forEach(([a, b], k) => { S[k * 7 + 2] = y[a]; S[k * 7 + 5] = y[b]; });
+  }
+  /** Would something of radius r stand on a side road near the route? */
+  onSideRoad(x: number, z: number, r: number) { const S = this.bed; return (this.beds.get(Math.floor(x / BED) * 100003 + Math.floor(z / BED)) ?? []).some((o) => { const dx = S[o + 3] - S[o], dz = S[o + 4] - S[o + 1], t = clamp(((x - S[o]) * dx + (z - S[o + 1]) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(x - S[o] - dx * t, z - S[o + 1] - dz * t) < S[o + 6] + r; }); }
+  /** Ground cut or filled to the side roads nearby; `d`: distance to the route, beyond which the beds fade out. */
+  private bedded(h: number, x: number, z: number, d: number) {
+    const c = this.beds.get(Math.floor(x / BED) * 100003 + Math.floor(z / BED)); if (!c || d > 46) return h; const S = this.bed; let sum = 0, y = 0, out = Infinity;
+    for (const o of c) { const dx = S[o + 3] - S[o], dz = S[o + 4] - S[o + 1], t = clamp(((x - S[o]) * dx + (z - S[o + 1]) * dz) / (dx * dx + dz * dz), 0, 1), r = Math.hypot(x - S[o] - dx * t, z - S[o + 1] - dz * t), e = Math.max(r - S[o + 6] - 1.5, 0); if (e > 14) continue; const w = S[o + 6] ** 8 /* at a junction the wider road sets the level */ / ((e + 0.1) ** 2 * (1 + r)); sum += w; y += w * lerp(S[o + 2], S[o + 5], t); out = Math.min(out, e); }
+    if (!sum) return h; y /= sum; return lerp(h, lerp(y, h, smoothstep(0, clamp(3 + Math.abs(h - y) * 1.7, 4, 14), out)), 1 - smoothstep(30, 46, d));
   }
   private key(x: number, z: number) { return Math.floor(x / this.C) * 100003 + Math.floor(z / this.C); }
   /** Is any part of the route within one cell (48 m) of this box? */
@@ -121,7 +155,7 @@ export class Earthworks {
   /** `under`: how far below the route the ground beside it is levelled. */
   height(x: number, z: number, near = true, under = 0.12) {
     let h = this.terrain.natural(x, z); if (!near) return h; if (this.wide.size) h = this.benched(h, x, z);
-    const g = this.nearest(x, z, true);
+    const g = this.nearest(x, z, true); if (this.beds.size) h = this.bedded(h, x, z, Math.sqrt(g.d2));
     if (g.d2 < 2304) { const d = Math.sqrt(g.d2), half = this.route.path[g.i] ? 2.6 : 4.4, dh = Math.abs(h - g.h), w = clamp(3 + dh * 1.7, 5, 40); h = lerp(g.h - under, h, smoothstep(half, half + w, d)); }
     const v = this.nearest(x, z, false);
     if (v.d2 < 400) h = Math.min(h, v.h - 1.2 + Math.max(0, Math.sqrt(v.d2) - 7) * 0.9);

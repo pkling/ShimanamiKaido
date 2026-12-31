@@ -8,6 +8,7 @@ from common import *
 from bridges import BRIDGES, frame, deck
 from landmarks import LANDMARKS
 from motorways import motorways
+from roads import side_roads
 
 Z = np.load(f"{RAW}/terrain.npz"); H = Z["h"]; SD = Z["sd"]
 def samp(a, q, g): return map_coordinates(a, [(N - q[:, 1]) / g - .5, (q[:, 0] - W) / g - .5], order=1, mode="nearest")
@@ -83,8 +84,8 @@ P3, S2, (br, tn, bid, ramp) = resample(P, STEP, [br, tn, bid, ramp]); z = np.int
 ground = samp(H, P3, 32)
 flag = bid.copy(); flag[(bid == 0) & (br > 0)] = np.where(z[(bid == 0) & (br > 0)] - ground[(bid == 0) & (br > 0)] > 1.5, 100, 0)
 flag[(flag == 0) & (z - ground > 9)] = 100
-from underpass import meet_decks, pass_under
-z = meet_decks(pass_under(P3, z, flag, STEP), flag, STEP)
+from underpass import long_spans, meet_decks, pass_under
+z = meet_decks(pass_under(P3, z, flag, STEP), flag, STEP); flag = long_spans(P3, z, flag, STEP)
 grade = np.diff(z) / STEP
 i_ = np.argsort(-np.abs(grade))[:1]; print("steepest at", S2[i_], flag[i_])
 print(f"route {S2[-1]/1000:.2f} km, elev {z.min():.1f}..{z.max():.1f}, max grade {np.abs(grade).max()*100:.1f}%, climb {np.clip(np.diff(z),0,None).sum():.0f} m, viaduct {np.sum(flag==100)*STEP:.0f} m")
@@ -101,25 +102,14 @@ line = shapely.LineString(P3).simplify(15); shapely.prepare(line)
 rng = np.random.default_rng(3)
 def NEAR(g):  # cheap distance: nearest route point to the geometry's vertices
     return float(tree.query(shapely.get_coordinates(g)[:, :2])[0].min())
-def poly_bytes(items):  # items: (class byte, coords Nx2 or Nx3) -> packed
-    hdr = np.array([len(items)], "<i4").tobytes()
-    cls = np.array([i[0] for i in items], "uint8").tobytes(); cnt = np.array([len(i[1]) for i in items], "<u2").tobytes()
-    xyz = np.concatenate([np.c_[i[1], np.zeros(len(i[1]))] if i[1].shape[1] == 2 else i[1] for i in items]).astype("<f4")
-    return hdr + cls + cnt + xyz.T.tobytes()
-RC = dict(primary=1, trunk=1, secondary=2, tertiary=3, unclassified=4, residential=5, service=6, living_street=5, track=7)
-roads, rails = [], []; mways = motorways(load("segment"), lambda q: samp(H, q, 32), P3, z, flag)
+rails = []; mways = motorways(load("segment"), lambda q: samp(H, q, 32), P3, z, flag)
 corridor = shapely.unary_union([shapely.LineString(P3[i:i+26]).buffer(2.8) for i in range(0, len(P3) - 1, 25)]); shapely.prepare(corridor)
 
 for r in load("segment"):
     g = geom(r)
     fl = r["road_flags"] or []
     if r["subtype"] == "rail" and r["class"] == "standard_gauge" and NEAR(g) < 2500: rails.append((0, np.array(g.simplify(1).coords)[:, :2]))
-    k = RC.get(r["class"])
-    if k and NEAR(g) < (900 if k < 6 else 350):
-        g2 = g.simplify(.8)
-        if NEAR(g) < 10: g2 = shapely.intersection(g2, g2) if not corridor.intersects(g2) else g2.difference(corridor)
-        for h in getattr(g2, "geoms", [g2]):
-            if h.length > 12: roads.append((k, np.array(h.coords)[:, :2]))
+roads = side_roads(load("segment"), P3, ((ramp > 0) | ((flag > 0) & (flag < 100))).astype("uint8"), flag, STEP)
 bl = load("building", ["geometry", "height", "class", "num_floors"])
 G = shapely.from_wkb([r["geometry"] for r in bl]); G = shapely.transform(G, lambda a: np.array(fwd(a[:, 0], a[:, 1])).T)
 c = shapely.get_coordinates(shapely.centroid(G)); d, _ = tree.query(c); ar = shapely.area(G)

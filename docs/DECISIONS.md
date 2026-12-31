@@ -160,3 +160,6 @@ Newest at the bottom of each section. Status is *accepted* unless noted.
   GitHub's file listing lagged behind the upload, and re-running it failed because two packages then shared a name.
 - **T7. Browser tests of behaviour draw one frame in eight,** at a third of the size. The ride still runs every frame. View tests settle without drawing and then draw whole frames at full scale.
 - **T8. Checks run once per change.** A pull request used to run everything twice, for the push and for the pull request. Branches without one are tested on demand (**Run workflow**). The deploy still tests `main` in full.
+- **T9. The game lives at shimanami-kaido.pkling.ca** (owner's guidance), still on GitHub Pages. The domain is a Pages setting plus a DNS record; no `CNAME` file, which Pages ignores when a workflow deploys. The browser tests keep
+  their sub-path server (T2): what works there also works at the root of a domain, and forks still need it. Browsers keep saves per address, so rides saved at the old address do not
+  carry over. The owner accepted that for this one move; saves still survive every update (P14).

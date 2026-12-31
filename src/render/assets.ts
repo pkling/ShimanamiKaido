@@ -33,7 +33,7 @@ export class Assets {
     g.updateMatrixWorld(true);
     // one shared material per Blender material name, so draw state and tweaks stay consistent
     g.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const src = m.material as THREE.MeshStandardMaterial, vc = !!m.geometry.attributes.color, k = src.name + (vc ? '|c' : '') + '|' + src.color.getHexString() + (src.name === 'face' ? (faceOf(name) ?? name) : ''); let t = this.mats.get(k); if (!t) { t = new THREE.MeshStandardMaterial({ name: src.name, color: src.color, roughness: src.roughness, metalness: src.metalness, emissive: src.emissive, emissiveIntensity: 1, vertexColors: vc }); if (skin && src.name === 'face') t.map = skin; if (src.name === 'rubber') { t.polygonOffset = true; t.polygonOffsetFactor = -4; t.polygonOffsetUnits = -8; } // the road is drawn with an offset too; keep tyres on top of it
-      if (CLOTH.has(src.name)) { t.normalMap = weave(); t.normalScale.set(0.34, 0.34); } this.mats.set(k, t); } m.material = t; });
+      if (CLOTH.has(src.name)) { t.normalMap = weave(); t.normalScale.set(0.34, 0.34); t.side = THREE.DoubleSide; t.shadowSide = THREE.BackSide; /* one can look up a loose sleeve; its shadow stays as it was */ } this.mats.set(k, t); } m.material = t; });
     this.models.set(name, g);
   }
   material(name: string) { return [...this.mats.values()].filter((m) => m.name === name); }

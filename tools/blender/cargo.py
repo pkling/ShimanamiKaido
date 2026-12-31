@@ -7,6 +7,8 @@ S, C = math.sin, math.cos
 R, RF, REAR, FRONT, SEAT, CRANK = .335, .255, -1.02, 1.02, .93, .17
 # the box from the outside, bottom to top: z, half width, back, front
 WALL = [(.212, .185, .055, .550), (.222, .205, .040, .575), (.250, .222, .030, .598), (.340, .246, .008, .650), (.450, .268, -.020, .706), (.580, .290, -.052, .748), (.700, .306, -.080, .776)]
+# the bench as the child feels it: along the seat, then up the back; (y, z, half width, normal angle)
+BENCH = [(.265, .420, .20, 80), (.235, .430, .208, 90), (.13, .427, .21, 90), (.075, .430, .20, 60), (.062, .445, .195, 20), (.040, .56, .20, 14), (.002, .70, .195, 14), (-.030, .82, .18, 14), (-.050, .88, .13, 14)]
 def box(q, foam, floor_):
     """Foam tub: thick walls, a round lip, open at the top, a little lower towards the front."""
     tilt = lambda z, y: z - max(0, z - .45) / .25 * (y - .0) * .09
@@ -88,5 +90,5 @@ def build():
     for s, nm in ((-1, "pedalL"), (1, "pedalR")): q = B(); q.box((s * .048, 0, 0), (.08, .08, .018), blk); q.box((s * .048, .0425, 0), (.05, .004, .012), mat("orange_reflector", (.9, .35, .02), .3)); q.tube([(0, 0, 0), (s * .048, 0, 0)], .006, chrome, n=6); smooth(q.obj(nm, crank, (s * (x0 + .018), 0, -s * CRANK)), 35)
     empty("hip", st + Vector((0, 0, .075)))
     for s, nm in ((-1, "gripL"), (1, "gripR")): e = empty(nm, grips[s], steer); d_ = (hp[0 if s < 0 else -1] - hp[1 if s < 0 else -2]).normalized(); e["dir"] = [d_.x, d_.z, -d_.y]
-    passenger((0, .150, .482), (.088, .335, .572), (.075, .475, .247))
+    passenger((0, .165, .513), (.092, .375, .617), (.075, .475, .247))
     bake_ao([body], .35, 16, .45, point=True); export("bike_cargo")

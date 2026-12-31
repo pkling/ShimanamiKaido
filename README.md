@@ -1,6 +1,6 @@
 # Shimanami Kaidō
 
-**[▶ Play it in your browser](https://pkling.github.io/ShimanamiKaido/)**
+**[▶ Play it in your browser](https://shimanami-kaido.pkling.ca/)**
 
 [![Deploy to GitHub Pages](https://github.com/pkling/ShimanamiKaido/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/pkling/ShimanamiKaido/actions/workflows/deploy.yml)
 
@@ -46,7 +46,7 @@ Every pull request runs all of it, and so does every deploy. For a branch withou
 pictures are attached to each run (`views-and-report-*`) so that a person can judge how it looks.
 
 ## Hosting
-The game is a static site on GitHub Pages, at <https://pkling.github.io/ShimanamiKaido/>. There is no server: everything
+The game is a static site on GitHub Pages, at <https://shimanami-kaido.pkling.ca/>. There is no server: everything
 is a file in `dist/`, and paths are relative, so the same build works at any address.
 
 Every push to `main`, including a merged pull request, deploys automatically
@@ -59,6 +59,10 @@ Every push to `main`, including a merged pull request, deploys automatically
 
 Pull requests and other branches are tested but not deployed. To deploy again without a new commit, use **Run workflow** on
 the [deploy workflow's page](https://github.com/pkling/ShimanamiKaido/actions/workflows/deploy.yml), with `main` selected.
+
+The address is set in two places outside this repository: **Settings → Pages → Custom domain**, and a `CNAME` record from
+`shimanami-kaido` to `pkling.github.io` in the DNS of `pkling.ca`. GitHub then redirects the old address,
+`https://pkling.github.io/ShimanamiKaido/`. Deploying from a workflow, Pages ignores a `CNAME` file, so there is none.
 
 To host a fork, set **Settings → Pages → Source: GitHub Actions** once. It is then served at
 `https://<owner>.github.io/<repository>/`.

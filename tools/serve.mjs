@@ -1,4 +1,4 @@
-// Serves dist/ the way GitHub Pages does: under a sub-path, static only, 404 for everything else.
+// Serves dist/ the way GitHub Pages does for a fork, under a sub-path (stricter than the game's own domain): static only, 404 for everything else.
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';

@@ -20,7 +20,7 @@ Read this first. It holds the owner's guidance (binding) and points to the decis
 - **Relaxing, Japanese-inspired ambient music** on the title and bicycle screens as well.
 - The whole game in **English and Japanese**, switched on the title screen. Add both whenever text is added (`src/core/i18n.ts`).
 - The ride planner must make the **direction of travel** obvious. Nothing may block the cycle path; motion is smooth, with no pop-in near the rider.
-- Hosted on **GitHub Pages** (static files only, everything under a sub-path).
+- Hosted on **GitHub Pages** at **shimanami-kaido.pkling.ca** (static files only; relative paths, so that it also works under a sub-path).
 - **Comprehensive testing for each PR and build**, as fast as it can be without losing coverage.
 - Keep this guidance and the decisions made along the way in Markdown in the repo.
 

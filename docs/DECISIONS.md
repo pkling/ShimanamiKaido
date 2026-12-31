@@ -125,10 +125,16 @@ Newest at the bottom of each section. Status is *accepted* unless noted.
   about the whole distance was ridden.
 - **P12. Relax mode overtakes on the right** (owner's guidance: never ride through others). Japan rides on the left. The rider pulls out, passes with at least 0.8 m, drifts back, and waits behind if somebody is coming.
   The other riders follow the same rules (`src/core/traffic.ts`).
+- **P12a. Passing is brief** (owner's guidance: pop over to pass and right back, don't linger in the oncoming lane). The rider pulls out about 2 s before drawing level, pedals a little harder, and is steered
+  all the way back once 0.4 m clear. At normal pace that is 3 to 6 s on the right per rider. The unit tests now run the game's own relax-mode step (`relax`), so they measure what the player sees.
 - **P13. One way to continue** (owner's guidance: two buttons were awkward). The title offers the latest ride. The ride kept for the other direction is a starting point in the planner.
 - **P14. Saves survive updates** (owner's guidance). A save carries a version and the length of the route. Upgrades run one version at a time; the save as it was before is kept under `save.backup`; renamed
   places keep their stamps; a place on the route is scaled if the route's length changes. To change the format: raise `SAVE_VERSION`, add a step to `UPGRADES` and a fixture to `tests/fixtures/saves`.
-- **P15. The cargo bike is hidden** (owner's guidance). Holding either Shift key on the bicycle screen adds it to the choices; it stays there once chosen, and a saved ride on it continues like any other. It is loaded only when revealed or needed,
+- **P15. A ride is only saved from the ride** (riding, paused, taking a photo, arrived). The title (16:54) and the bicycle screen (9:12) have a light of their own; it used to be saved as the ride's
+  time of day when the tab was closed there. Leaving a ride saves it once, on the way out, and nothing on those screens touches it afterwards. An hour already overwritten in an old save can't be recovered.
+- **P16. The bicycle on show rides along the shore** (owner's report: the wheels turned while it stood still). It starts on Ōmishima and rides as relax mode does, so wheels, pedals and road agree, and it keeps going when
+  another bicycle is chosen. Beside railings the camera swings in behind it and stays on the path, so that no rail comes between. Nothing of this ride is saved or stamped.
+- **P17. The cargo bike is hidden** (owner's guidance). Holding either Shift key on the bicycle screen adds it to the choices; it stays there once chosen, and a saved ride on it continues like any other. It is loaded only when revealed or needed,
   other riders never use it, and neither the README nor the page's description mentions it. Without a keyboard there is no way to reveal it.
 
 ## Testing and hosting

@@ -123,6 +123,8 @@ Newest at the bottom of each section. Status is *accepted* unless noted.
 - **P13. One way to continue** (owner's guidance: two buttons were awkward). The title offers the latest ride. The ride kept for the other direction is a starting point in the planner.
 - **P14. Saves survive updates** (owner's guidance). A save carries a version and the length of the route. Upgrades run one version at a time; the save as it was before is kept under `save.backup`; renamed
   places keep their stamps; a place on the route is scaled if the route's length changes. To change the format: raise `SAVE_VERSION`, add a step to `UPGRADES` and a fixture to `tests/fixtures/saves`.
+- **P15. A ride is only saved from the ride** (riding, paused, taking a photo, arrived). The title (16:54) and the bicycle screen (9:12) have a light of their own; it used to be saved as the ride's
+  time of day when the tab was closed there. Leaving a ride saves it once, on the way out, and nothing on those screens touches it afterwards. An hour already overwritten in an old save can't be recovered.
 
 ## Testing and hosting
 - **T1. Tests run on every PR** (see T8), and again before each deploy. Pages gets the exact files that were tested.

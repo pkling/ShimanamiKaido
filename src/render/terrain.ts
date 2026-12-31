@@ -61,18 +61,19 @@ varying vec3 vW; varying vec3 vN; uniform sampler2D uCover; uniform vec4 uBounds
   /** Refine around the camera. `budget` limits new chunks per call. */
   update(cam: THREE.Vector3, budget = 3) {
     this.frame++; const want: { k: string; x: number; z: number; s: number; d: number }[] = [], root = 49152, visible = new Set<string>();
+    const have = (k: string) => { const c = this.chunks.get(k); if (c) c.used = this.frame; return !!c; }; // looked at is in use: a tile whose finer ones are drawn must stay, or its own parent is drawn in its place until it is built again
     const visit = (x: number, z: number, s: number, lvl: number): void => {
       const dx = Math.max(x - cam.x, 0, cam.x - x - s), dz = Math.max(z - cam.z, 0, cam.z - z - s), d = Math.hypot(dx, dz, cam.y * 0.5);
       if (s > 96 && d < s * this.detail) {
         const h = s / 2, kids: [number, number][] = [[x, z], [x + h, z], [x, z + h], [x + h, z + h]]; let ok = true;
-        for (const [a, b] of kids) if (!this.chunks.has(`${h}:${a}:${b}`)) { ok = false; const ex = Math.max(a - cam.x, 0, cam.x - a - h), ez = Math.max(b - cam.z, 0, cam.z - b - h); want.push({ k: `${h}:${a}:${b}`, x: a, z: b, s: h, d: Math.hypot(ex, ez) / h - lvl * 0.01 }); }
+        for (const [a, b] of kids) if (!have(`${h}:${a}:${b}`)) { ok = false; const ex = Math.max(a - cam.x, 0, cam.x - a - h), ez = Math.max(b - cam.z, 0, cam.z - b - h); want.push({ k: `${h}:${a}:${b}`, x: a, z: b, s: h, d: Math.hypot(ex, ez) / h - lvl * 0.01 }); }
         if (ok) { for (const [a, b] of kids) visit(a, b, h, lvl + 1); return; }
       }
-      const k = `${s}:${x}:${z}`; if (!this.chunks.has(k)) want.push({ k, x, z, s, d: -99 }); visible.add(k);
+      const k = `${s}:${x}:${z}`; if (!have(k)) want.push({ k, x, z, s, d: -99 }); visible.add(k);
     };
     visit(-24576, -24576, root, 0); want.sort((a, b) => a.d - b.d); const missing = want.length;
     for (const w of want.slice(0, budget)) if (!this.chunks.has(w.k)) this.chunks.set(w.k, { mesh: this.build(w.x, w.z, w.s), used: this.frame });
-    for (const [k, c] of this.chunks) { const v = visible.has(k); if (c.mesh) c.mesh.visible = v; if (v) c.used = this.frame; else if (this.frame - c.used > 900 && +k.split(':')[0] < 6000) { if (c.mesh) { this.group.remove(c.mesh); c.mesh.geometry.dispose(); } this.chunks.delete(k); } }
+    for (const [k, c] of this.chunks) { const v = visible.has(k); if (c.mesh) c.mesh.visible = v; if (!v && this.frame - c.used > 900 && +k.split(':')[0] < 6000) { if (c.mesh) { this.group.remove(c.mesh); c.mesh.geometry.dispose(); } this.chunks.delete(k); } }
     this.pending = missing; return missing;
   }
 }

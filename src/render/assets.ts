@@ -51,6 +51,8 @@ export function merge(gs: THREE.BufferGeometry[]) {
   for (const k of keys) { const s = gs[0].attributes[k].itemSize, f = new Float32Array(base * s); let p = 0; for (const g of gs) { f.set(g.attributes[k].array as Float32Array, p); p += g.attributes[k].array.length; } o.setAttribute(k, new THREE.BufferAttribute(f, s)); }
   o.setIndex(idx); return o;
 }
+/** A plain block to go with the Blender models: their materials multiply by vertex colours, so without any it would be black. */
+export function block(w: number, h: number, d: number) { const g = new THREE.BoxGeometry(w, h, d); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); return g; }
 /** Growable instanced draw of a set of parts; refill it whenever the neighbourhood changes. */
 export class Batch {
   meshes: THREE.InstancedMesh[]; n = 0; private m: Float32Array; private c: Float32Array | null;

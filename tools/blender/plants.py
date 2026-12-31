@@ -11,6 +11,7 @@ class Tree(B):
         if up is None: r = rnd.uniform(0, math.tau); a, b = a * math.cos(r) + b * math.sin(r), b * math.cos(r) - a * math.sin(r)
         else: b = Vector(up).normalized(); a = b.cross(n).normalized()
         p = Vector(p); h = size / 2; q = [p - a * h - b * h * asp, p + a * h - b * h * asp, p + a * h + b * h * asp, p - a * h + b * h * asp]; i = len(s.f); s.quad(q, m, uvs(t)); s.cen[i] = cen
+    def skip(s, p, size, t, m, rnd, *_, **__): [rnd.gauss(0, 1) for _ in range(3)]; rnd.uniform(0, 1)  # uses up the same chance as a card
     def finish(s, name):
         o = s.obj(name, fix=False); me = o.data; N = []
         for i, pl in enumerate(me.polygons):
@@ -44,10 +45,10 @@ def make(kind, lod, seed):
             q = (i + .5) / n; z = H * (.14 + .85 * q); R_ = (1 - q) ** .8 * 2.05 + .12; a = i * 2.39996; k = rnd.uniform(.55, 1); tr.card((math.cos(a) * R_ * k, math.sin(a) * R_ * k, z), (1.35 * (1 - q * .45)) * (1 if hi else 1.9), 4, leaf, rnd, (0, 0, z - 1.6), nor=(math.cos(a) * .8 + rnd.gauss(0, .3), math.sin(a) * .8 + rnd.gauss(0, .3), .55))
     elif kind == "bamboo":
         green = bk("#7f9a4a")
-        for j in range(9 if hi else 5):
+        for j in range(9):                                               # the light model is every other stalk of the full one, each in its own place
             a = rnd.uniform(0, math.tau); r = rnd.uniform(.1, 1.3); x, y = math.cos(a) * r, math.sin(a) * r; H = rnd.uniform(7.5, 10.5); lx, ly = math.cos(a) * 1.3, math.sin(a) * 1.3; C_ = lambda t: (x + lx * max(t, 0) ** 2.6, y + ly * max(t, 0) ** 2.6, H * t - .4 * max(t, 0) ** 5)
-            tr.tube([C_(t) for t in (-.03, .3, .6, .85, 1)], [.05, .045, .035, .02, .008], green, n=5 if hi else 3, caps=False)
-            for i in range(17 if hi else 6): t = rnd.uniform(.42, 1); c = C_(t); tr.card((c[0] + rnd.gauss(0, .32), c[1] + rnd.gauss(0, .32), c[2]), rnd.uniform(1, 1.45) * (1 if hi else 1.7), 5, leaf, rnd, (x * .5, y * .5, c[2] - 1.5))
+            on = hi or j % 2 == 0; tr.tube([C_(t) for t in (-.03, .3, .6, .85, 1)], [.05, .045, .035, .02, .008], green, n=5 if hi else 3, caps=False) if on else None
+            for i in range(17): t = rnd.uniform(.42, 1); c = C_(t); (tr.card if on and (hi or i % 3 == 0) else tr.skip)((c[0] + rnd.gauss(0, .32), c[1] + rnd.gauss(0, .32), c[2]), rnd.uniform(1, 1.45) * (1 if hi else 1.7), 5, leaf, rnd, (x * .5, y * .5, c[2] - 1.5))
     elif kind == "palm":
         H = 7.5; bark = bk("#85725c"); tr.tube([(0, 0, -.3), (.05, 0, .3), (.12, 0, H * .5), (.05, 0, H)], [.27, .19, .16, .15], bark, n=ns + 2, caps=False)
         for i in range(30 if hi else 13):
@@ -66,6 +67,7 @@ if __name__ == "__main__":
     import json; reset(); ob = []
     for i, k in enumerate(KINDS): ob += [make(k, 0, 5), make(k, 1, 5)]
     export("trees", export_image_format="NONE"); [print(" ", o.name, len(o.data.polygons)) for o in ob]
+    if "models" in sys.argv: sys.exit()                                  # the far pictures show the full models: no need to paint them again for a change to the light ones
     A = Image.new("RGBA", (1024, 512)); size = {}
     for i, k in enumerate(KINDS):
         p = f"/tmp/imp_{k}.png"; size[k] = impostor(k, p); a = np.asarray(Image.open(p)).astype(float).copy(); al = a[..., 3:]; m = (a[..., :3] * al).sum((0, 1)) / max(1, al.sum()); a[..., :3] = np.where(al > 60, a[..., :3], m); A.paste(Image.fromarray(a.astype("uint8")), (i % 4 * 256, i // 4 * 256)); os.remove(p)

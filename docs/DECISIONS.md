@@ -121,6 +121,8 @@ Newest at the bottom of each section. Status is *accepted* unless noted.
 - **P13. One way to continue** (owner's guidance: two buttons were awkward). The title offers the latest ride. The ride kept for the other direction is a starting point in the planner.
 - **P14. Saves survive updates** (owner's guidance). A save carries a version and the length of the route. Upgrades run one version at a time; the save as it was before is kept under `save.backup`; renamed
   places keep their stamps; a place on the route is scaled if the route's length changes. To change the format: raise `SAVE_VERSION`, add a step to `UPGRADES` and a fixture to `tests/fixtures/saves`.
+- **P15. The bicycle on show rides along the shore** (owner's report: the wheels turned while it stood still). It starts on Ōmishima and rides as relax mode does, so wheels, pedals and road agree, and it keeps going when
+  another bicycle is chosen. Beside railings the camera swings in behind it and stays on the path, so that no rail comes between. Nothing of this ride is saved or stamped.
 
 ## Testing and hosting
 - **T1. Tests run on every PR** (see T8), and again before each deploy. Pages gets the exact files that were tested.

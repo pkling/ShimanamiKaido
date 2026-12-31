@@ -61,6 +61,8 @@ export class Road {
     const km = Math.round(s / 1000); for (const k of [km - 1, km, km + 1]) if (k > 0 && k * 1000 < this.R.length && !this.markers.has(k)) this.markers.set(k, this.marker(k)); for (const [k, m] of this.markers) if (Math.abs(k - km) > 2) { this.scrub(m); this.markers.delete(k); }
     if (Math.abs(s - this.last) > 20) { this.last = s; this.fence(s); }
   }
+  /** Is there a railing or guard rail on the right of the southbound path anywhere between two places? */
+  railed(s0: number, s1: number) { for (let i = this.R.index(s0); i <= this.R.index(s1) + 1; i++) if (this.sideRail[i] > 0 || this.guardR[i]) return true; return false; }
   /** Railings and guard rails near the rider, one module every two metres; each module's road side is its own -X. */
   private fence(s: number) {
     const R = this.R, i0 = Math.floor(s / 4), M = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(); this.rail.reset(); this.railFar.reset(); this.guard.reset();

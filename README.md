@@ -7,11 +7,11 @@
 A calm bicycle ride across the Seto Inland Sea, at true scale, in the browser. Seventy-four kilometres from the
 Mukaishima ferry pier to Imabari Station, over every bridge between, in either direction.
 
-- **Four bicycles**: cross bike, e-bike, mamachari and kids' mountain bike, each with its own gearing, weight and pace.
+- **Four bicycles**: cross bike, e-bike, mamachari and kids' mountain bike, each with its own gearing, weight and pace. Change bicycle anywhere along the way.
 - **Real geography**: terrain, coastlines, roads, 60,000 building footprints and nine bridges from open map data.
 - **Your place is kept** in the browser: one ride for each direction, plus a stamp book of 26 places.
-- **English and Japanese**, switched on the title screen.
-- **Quiet music** in Japanese scales on the title and bicycle screens, composed as it plays. Browsers hold sound back until your first click or tap.
+- **English and Japanese**, switched in the menu.
+- **Quiet music** in Japanese scales in the menu and on the bicycle screen, composed as it plays. Browsers hold sound back until your first click or tap.
 - No timers, scores or ways to fail. Leave it on *Relax* and the bike rides itself while you look around.
 
 ## Controls
@@ -23,7 +23,7 @@ Mukaishima ferry pier to Imabari Station, over every bridge between, in either d
 | Look around | drag | drag the upper half |
 | View, bell, photo, map | C, B, P, M | buttons |
 | Move along the ride | drag the yellow line on the hill profile, or Tab to it, then ← / → and Enter | drag the yellow line |
-| Hide the display, pause | H, Esc | Pause |
+| Hide the display, menu (rest, change bicycle, settings) | H, Esc | Menu |
 
 ## Run it
 ```sh

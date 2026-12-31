@@ -20,7 +20,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .title h1 span { display: block; font: 400 clamp(17px, 2.5vmin, 25px)/1.4 'Zen Kaku Gothic New', sans-serif; letter-spacing: 0; margin-top: .55em; max-width: 25em; }
 .title h1 b { font: inherit; }
 .corner { position: absolute; right: var(--pad); top: var(--pad); z-index: 2; display: flex; align-items: center; gap: 14px; text-shadow: 0 1px 12px rgba(8, 24, 30, .6); } .corner .seg { text-shadow: none; background: rgba(8, 26, 32, .62); } .sound.wait { animation: breathe 3.6s ease-in-out infinite; } @keyframes breathe { 50% { color: var(--sun); } }
-.menu { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.menu, .more { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .menu button { padding: 9px 0; font-size: 20px; text-align: left; text-shadow: 0 1px 12px rgba(8, 24, 30, .6); }
 .menu button:hover { color: var(--sun); }
 .menu .go { background: var(--paper); color: var(--ink); padding: 13px 22px; border-radius: 6px; margin-bottom: 8px; text-shadow: none; font-weight: 700; } .menu .go:hover { background: var(--sun); color: var(--ink); } .menu .go small { display: block; font-weight: 400; font-size: 15px; }
@@ -58,5 +58,6 @@ input[type=range] { width: min(100%, 340px); accent-color: var(--sun); height: 3
 .err { position: absolute; inset: 0; display: grid; place-items: center; padding: 30px; background: var(--sea); pointer-events: auto; } .err div { max-width: 46ch; } .err h2 { font: 700 30px/1.2 'Shippori Mincho', serif; margin-bottom: 10px; }
 .credits p { max-width: 68ch; margin-bottom: 12px; } .credits a { color: var(--sun); }
 @media (max-width: 760px), (max-height: 480px) { .plan { grid-template-columns: minmax(0, 1fr); } .chart canvas { height: 118vw; flex: none; } .corner { gap: 4px; } .corner .seg button { padding: 9px 10px; } .title h1 { padding-top: 58px; } .toast { top: calc(var(--pad) + 150px); width: max-content; max-width: 62vw; } .next { top: calc(var(--pad) + 68px); max-width: 46vw; font-size: 15px; } .menu button { font-size: 18px; padding: 7px 0; } .garage .who { max-width: 70vw; } .garage .who p:not(.jp) { font-size: 15px; } :lang(ja) .garage h2 { font-size: 22px; } .tools button { font-size: 15px; } .track canvas { height: 24px; } .speed { bottom: calc(var(--pad) + 50px); } .shade { background: linear-gradient(180deg, rgba(10, 28, 34, .5), transparent 45%, rgba(10, 28, 34, .55)); } }
-@media (max-height: 480px) { .touch .pad { bottom: calc(var(--pad) + 48px); width: 72px; height: 72px; } .garage .who p:not(.jp), .garage ul { display: none; } .title h1 { font-size: 40px; padding-top: 0; max-width: 62vw; } .card p { display: none; } .menu { gap: 0; } }
+@media (max-height: 680px) and (min-width: 480px) { .more { display: grid; grid-template-columns: auto auto; gap: 0 32px; } }
+@media (max-height: 480px) { .touch .pad { bottom: calc(var(--pad) + 48px); width: 72px; height: 72px; } .garage .who p:not(.jp), .garage ul { display: none; } .title h1 { font-size: 40px; padding-top: 0; max-width: 62vw; } .card p { display: none; } .menu, .more { gap: 0; } }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; animation: none !important; } }

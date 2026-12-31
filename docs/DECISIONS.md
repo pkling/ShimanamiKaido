@@ -130,12 +130,17 @@ Newest at the bottom of each section. Status is *accepted* unless noted.
 - **P13. One way to continue** (owner's guidance: two buttons were awkward). The title offers the latest ride. The ride kept for the other direction is a starting point in the planner.
 - **P14. Saves survive updates** (owner's guidance). A save carries a version and the length of the route. Upgrades run one version at a time; the save as it was before is kept under `save.backup`; renamed
   places keep their stamps; a place on the route is scaled if the route's length changes. To change the format: raise `SAVE_VERSION`, add a step to `UPGRADES` and a fixture to `tests/fixtures/saves`.
-- **P15. A ride is only saved from the ride** (riding, paused, taking a photo, arrived). The title (16:54) and the bicycle screen (9:12) have a light of their own; it used to be saved as the ride's
+- **P15. A ride is only saved from the ride** (riding, resting behind the menu, taking a photo, arrived). The view of Tatara Bridge (16:54) and the shore (9:12) have a light of their own; it used to be saved as the ride's
   time of day when the tab was closed there. Leaving a ride saves it once, on the way out, and nothing on those screens touches it afterwards. An hour already overwritten in an old save can't be recovered.
 - **P16. The bicycle on show rides along the shore** (owner's report: the wheels turned while it stood still). It starts on Ōmishima and rides as relax mode does, so wheels, pedals and road agree, and it keeps going when
   another bicycle is chosen. Beside railings the camera swings in behind it and stays on the path, so that no rail comes between. Nothing of this ride is saved or stamped.
 - **P17. The cargo bike is hidden** (owner's guidance). Holding either Shift key on the bicycle screen adds it to the choices; it stays there once chosen, and a saved ride on it continues like any other. It is loaded only when revealed or needed,
   other riders never use it, and neither the README nor the page's description mentions it. Without a keyboard there is no way to reveal it.
+
+- **P18. The title and the pause screen are one menu** (owner's guidance: the distinction was confusing). It opens with the game and with Esc or *Menu* on the way, always the same, and lies over the ride where it stands. The view of Tatara Bridge
+  is its background only when there is no ride to go on with. Its music plays on the way too, and the sea and clouds keep moving while the rider rests. *Save and finish for today* went: the place is always saved, so the tab can simply be closed.
+- **P19. The bicycle can be changed along the way** (owner's guidance). *Change bike* shows the bicycles where the ride stands, at its own time of day, so nothing loads and nobody loses their place. *Back* leaves everything as it was; *Ride on* continues the
+  same ride, with its distance and time, setting off from rest. Unlike on the shore (P16), bicycle and wheels both stand still, and the camera stays over the path, clear of rails, trees and walls. *New ride* plans another ride, as before.
 
 ## Testing and hosting
 - **T1. Tests run on every PR** (see T8), and again before each deploy. Pages gets the exact files that were tested.

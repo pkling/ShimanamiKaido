@@ -73,7 +73,7 @@ export class Vegetation {
       else if (c === LC.crop) { if (r > 0.05) continue; k = r2 < 0.6 ? 3 : 7; }
       else if (c === LC.built) { if (r > 0.26) continue; k = r2 < 0.16 ? 4 : r2 < 0.36 ? 1 : r2 < 0.42 ? 6 : r2 < 0.80 ? 7 : r2 < 0.90 ? 3 : 0; sc = 0.42 + r3 * 0.33; }
       else if (c === LC.sand) { if (r > 0.10 || h < 1) continue; k = r2 < 0.6 ? 1 : 6; sc = 0.7 + r3 * 0.4; } else continue;
-      if (this.blocked(x, z)) continue; if (near) { const R = k === 3 || k === 7 ? 4.4 : 6.2, a = this.E.nearest(x, z, true), b = this.E.nearest(x, z, false); if (a.d2 < (R + (this.E.route.path[Math.max(a.i, 0)] ? 0 : 1.6)) ** 2) continue; if (b.d2 < (this.E.route.flag[Math.max(b.i, 0)] === 100 ? 90 : 750)) continue; }
+      if (this.blocked(x, z)) continue; if (near) { const R = k === 3 || k === 7 ? 4.4 : 6.2, a = this.E.nearest(x, z, true), b = this.E.nearest(x, z, false); if (a.d2 < (R + (this.E.route.path[Math.max(a.i, 0)] ? 0 : 2.1)) ** 2) continue; if (b.d2 < (this.E.route.flag[Math.max(b.i, 0)] === 100 ? 90 : 750)) continue; }
       const y = near ? this.E.height(x, z) : T.natural(x, z); if (y < 1.0) continue; out.push(x, y, z, sc, r3 * 6.283, k, r);
     }
     return { x: cx, z: cz, n: out.length / 7, d: new Float32Array(out) };

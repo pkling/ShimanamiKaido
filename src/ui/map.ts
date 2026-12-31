@@ -12,6 +12,8 @@ export function chevrons(R: Route, o: Pick<View, 'dir' | 's' | 'mpp' | 'phase'>,
   }
   return out;
 }
+/** Colours of the ride on the chart: road shared with cars, and cycle path. The key in the planner uses them too. */
+export const ROAD = '#1f6fd0', PATH = '#12a27c';
 /** A quiet chart of the islands, drawn once from the same data the terrain uses. */
 export class Chart {
   readonly base: HTMLCanvasElement; readonly k = 1 / 32;
@@ -23,12 +25,15 @@ export class Chart {
   fit(cv: HTMLCanvasElement) { return Math.max(42500 / Math.max(cv.clientHeight, 1), 25500 / Math.max(cv.clientWidth, 1)); }
   draw(cv: HTMLCanvasElement, o: View) {
     const dpr = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); } const x = cv.getContext('2d')!; x.setTransform(dpr, 0, 0, dpr, 0, 0); x.fillStyle = '#285d67'; x.fillRect(0, 0, w, h); const z = 32 / o.mpp, X = (px: number) => w / 2 + (px - o.cx) / o.mpp, Y = (pz: number) => h / 2 + (pz - o.cz) / o.mpp; x.imageSmoothingQuality = 'high'; x.drawImage(this.base, X(this.T.W), Y(this.T.N), this.T.nw * z, this.T.nh * z);
-    const R = this.R, st = Math.max(1, Math.floor(o.mpp / 3)), line = (a: number, b: number, c: string, lw: number) => { x.beginPath(); for (let i = a; i < b; i += st) x.lineTo(X(R.x[i]), Y(R.z[i])); x.lineTo(X(R.x[Math.min(b, R.n - 1)]), Y(R.z[Math.min(b, R.n - 1)])); x.strokeStyle = c; x.lineWidth = lw; x.lineJoin = 'round'; x.stroke(); }; if (o.dir) { const i = R.index(o.s), [a, b] = o.dir === 'south' ? [i, R.n - 1] : [0, i]; line(0, R.n - 1, 'rgba(255,255,255,.7)', 5); line(0, R.n - 1, '#7d8f94', 2.6); line(a, b, 'rgba(255,255,255,.95)', 7.5); line(a, b, '#1f6fd0', 4.5); } else { line(0, R.n - 1, 'rgba(255,255,255,.9)', 5); line(0, R.n - 1, '#1f6fd0', 2.6); }
+    const R = this.R, st = Math.max(1, Math.floor(o.mpp / 3)), line = (a: number, b: number, c: string, lw: number) => { x.beginPath(); for (let i = a; i < b; i += st) x.lineTo(X(R.x[i]), Y(R.z[i])); x.lineTo(X(R.x[Math.min(b, R.n - 1)]), Y(R.z[Math.min(b, R.n - 1)])); x.strokeStyle = c; x.lineWidth = lw; x.lineJoin = 'round'; x.stroke(); }; if (o.dir) { const i = R.index(o.s), [a, b] = o.dir === 'south' ? [i, R.n - 1] : [0, i]; line(0, R.n - 1, 'rgba(255,255,255,.7)', 5); line(0, R.n - 1, '#7d8f94', 2.6); line(a, b, 'rgba(255,255,255,.95)', 7.5); line(a, b, ROAD, 4.5); for (const [p, q] of this.paths) if (Math.max(p, a) < Math.min(q, b)) line(Math.max(p, a), Math.min(q, b), PATH, 4.5); } else { line(0, R.n - 1, 'rgba(255,255,255,.9)', 5); line(0, R.n - 1, '#1f6fd0', 2.6); }
     for (const l of this.W.landmarks) { const a = X(l.x), b = Y(-l.y); if (a < -20 || b < -20 || a > w + 20 || b > h + 20) continue; x.beginPath(); x.arc(a, b, o.labels ? 4 : 3, 0, 7); x.fillStyle = l.kind === 'bridge' ? '#fff' : '#c8452f'; x.fill(); x.strokeStyle = 'rgba(20,34,40,.7)'; x.lineWidth = 1; x.stroke(); }
     if (o.dir) this.arrows(o, x, X, Y);
     const p = R.at(o.s), a = X(p.x), b = Y(p.z), hd = o.heading ?? (o.dir ? this.course(o.s, o.dir) : undefined), big = o.dir ? 1.45 : 1; x.save(); x.translate(a, b); if (hd !== undefined) x.rotate(hd); x.scale(big, big); x.beginPath(); x.moveTo(0, -9); x.lineTo(6.5, 7); x.lineTo(0, 3.5); x.lineTo(-6.5, 7); x.closePath(); x.fillStyle = '#ffd84a'; x.strokeStyle = '#17282f'; x.lineWidth = 2; x.stroke(); x.fill(); x.restore();
     if (o.dir) { const e = R.at(o.dir === 'south' ? R.length : 0), ex = X(e.x), ey = Y(e.z); x.beginPath(); x.arc(ex, ey, 8, 0, 7); x.fillStyle = '#17282f'; x.fill(); x.beginPath(); x.arc(ex, ey, 5, 0, 7); x.fillStyle = '#ffd84a'; x.fill(); const near = Math.abs(ey - b) < 34; if (o.finish) this.tag(x, o.finish, ex, ey + (near ? (ey > b ? 24 : -24) : 0), w, h, false); if (o.start) this.tag(x, o.start, a, b, w, h, true); }
   }
+  /** The stretches that are cycle path or bridge, as index ranges along the route. */
+  private get paths() { if (!this.runs) { const P = this.R.path, out: [number, number][] = []; for (let i = 0, a = -1; i <= P.length; i++) { const on = i < P.length && P[i] === 1; if (on && a < 0) a = i; if (!on && a >= 0) { out.push([a, i - 1]); a = -1; } } this.runs = out; } return this.runs; }
+  private runs: [number, number][] | null = null;
   /** Compass course (radians clockwise from north) over the next kilometre and a half of the ride. */
   course(s: number, dir: Direction) { const R = this.R, g = dir === 'south' ? 1 : -1, a = R.at(s), b = R.at(Math.max(0, Math.min(R.length, s + g * 1500))), c = Math.hypot(b.x - a.x, b.z - a.z) > 1 ? b : R.at(s - g * 1500), k = c === b ? 1 : -1; return Math.atan2((c.x - a.x) * k, -(c.z - a.z) * k); }
   private arrows(o: View, x: CanvasRenderingContext2D, X: (p: number) => number, Y: (p: number) => number) {

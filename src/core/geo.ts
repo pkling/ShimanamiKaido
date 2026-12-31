@@ -43,7 +43,8 @@ export class Route {
   gradeAt(s: number) { const a = this.at(s - 10), b = this.at(s + 10); return (b.h - a.h) / Math.max(1, Math.min(s + 10, this.length) - Math.max(s - 10, 0)); }
   /** How much of a dedicated cycle path this is: 1 path, 0 shared road, eased from one to the other over 48 m. */
   shareAt(s: number) { s = clamp(s, 0, this.length); const i = this.index(s); return clamp(this.cat(this.share, i, s / this.step - i), 0, 1); }
-  widthAt(s: number) { return 6 - 3 * this.shareAt(s); }
+  /** 3 m of cycle path; 7 m of road: two 2.75 m lanes and 0.75 m either side, as in Japan's Road Structure Ordinance for a minor two-lane road. */
+  widthAt(s: number) { return 7 - 4 * this.shareAt(s); }
 }
 
 export class Terrain {
@@ -103,7 +104,7 @@ export class Earthworks {
     const node = (x: number, z: number, tx: number, tz: number, half: number) => {
       const name = `${Math.round(x * 10)}:${Math.round(z * 10)}`; let n = id.get(name); if (n !== undefined) return n; n = px.length; id.set(name, n); px.push(x); pz.push(z); link.push([]);
       const g = this.nearest(x, z, true), at = (o: number) => this.height(x - tz * o, z + tx * o), own = (at(-half) + at(0) + at(half)) / 3; let y = own, w = 1;
-      if (g.i >= 0) { const gap = Math.sqrt(g.d2) - half - (this.route.path[g.i] ? 1.5 : 3), R = this.route, ax = R.x[g.i + 1] - R.x[g.i], az = R.z[g.i + 1] - R.z[g.i], along = Math.abs(ax * tx + az * tz) / Math.hypot(ax, az), k = 1 + 2 * smoothstep(0.85, 0.95, along) * (1 - smoothstep(1.5, 4, gap)) /* side by side: one level, however steep the slope */, beside = (1 - smoothstep(1.5, 10, gap)) * (1 - smoothstep(4 * k, 7 * k, Math.abs(this.terrain.natural(x, z) - g.h))); y = lerp(own, g.h - 0.12, beside); w = 1 + 30 * beside; } aim.push(y); hold.push(w); return n;
+      if (g.i >= 0) { const gap = Math.sqrt(g.d2) - half - (this.route.path[g.i] ? 1.5 : 3.5), R = this.route, ax = R.x[g.i + 1] - R.x[g.i], az = R.z[g.i + 1] - R.z[g.i], along = Math.abs(ax * tx + az * tz) / Math.hypot(ax, az), k = 1 + 2 * smoothstep(0.85, 0.95, along) * (1 - smoothstep(1.5, 4, gap)) /* side by side: one level, however steep the slope */, beside = (1 - smoothstep(1.5, 10, gap)) * (1 - smoothstep(4 * k, 7 * k, Math.abs(this.terrain.natural(x, z) - g.h))); y = lerp(own, g.h - 0.12, beside); w = 1 + 30 * beside; } aim.push(y); hold.push(w); return n;
     };
     for (let k = 0; k < l.count; k++) for (let i = l.start[k], half = SIDE_HALF[l.cls[k]] ?? 2; i < l.start[k + 1] - 1; i++) {
       const dx = X[i + 1] - X[i], dz = Z[i + 1] - Z[i], L = Math.hypot(dx, dz); if (L < 0.01) continue; const n = Math.ceil(L / 6), on = (q: number) => [true, false].some((g) => this.nearest(X[i] + (dx * q) / n, Z[i] + (dz * q) / n, g).d2 < (g ? 3600 : 900)); let last = on(0);
@@ -117,6 +118,12 @@ export class Earthworks {
   }
   /** Would something of radius r stand on a side road near the route? */
   onSideRoad(x: number, z: number, r: number) { const S = this.bed; return (this.beds.get(Math.floor(x / BED) * 100003 + Math.floor(z / BED)) ?? []).some((o) => { const dx = S[o + 3] - S[o], dz = S[o + 4] - S[o + 1], t = clamp(((x - S[o]) * dx + (z - S[o + 1]) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(x - S[o] - dx * t, z - S[o + 1] - dz * t) < S[o + 6] + r; }); }
+  /** The side road (near the route) that covers a point, widest first: its direction, half width and the nearest point of its middle. `not`: leave out roads running this way. */
+  sideRoad(x: number, z: number, r: number, not?: [number, number]) {
+    const S = this.bed; let best: { x: number; z: number; half: number; cx: number; cz: number } | null = null, near = Infinity;
+    for (const o of this.beds.get(Math.floor(x / BED) * 100003 + Math.floor(z / BED)) ?? []) { const dx = S[o + 3] - S[o], dz = S[o + 4] - S[o + 1], L = Math.hypot(dx, dz), t = clamp(((x - S[o]) * dx + (z - S[o + 1]) * dz) / (L * L), 0, 1), cx = S[o] + dx * t, cz = S[o + 1] + dz * t, d = Math.hypot(x - cx, z - cz), half = S[o + 6]; if (d > half + r || (best && (half < best.half || (half === best.half && d >= near)))) continue; if (not && Math.abs(dx * not[0] + dz * not[1]) > 0.9 * L) continue; best = { x: dx / L, z: dz / L, half, cx, cz }; near = d; }
+    return best;
+  }
   /** Ground cut or filled to the side roads nearby; `d`: distance to the route, beyond which the beds fade out. */
   private bedded(h: number, x: number, z: number, d: number) {
     const c = this.beds.get(Math.floor(x / BED) * 100003 + Math.floor(z / BED)); if (!c || d > 46) return h; const S = this.bed; let sum = 0, y = 0, out = Infinity;
